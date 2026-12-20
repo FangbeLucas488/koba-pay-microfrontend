@@ -14,9 +14,7 @@ const PUBLIC_ENDPOINTS: readonly string[] = [
 ];
 
 function withBearerToken(request: HttpRequest<unknown>, accessToken: string): HttpRequest<unknown> {
-  return request.clone({
-    setHeaders: { Authorization: `Bearer ${accessToken}` },
-  });
+  return request.clone({ setHeaders: { Authorization: `Bearer ${accessToken}` } });
 }
 
 /**

@@ -10,15 +10,13 @@ export default withModuleFederation(
   {
     ...config,
     /*
-     * Remote overrides for production.
-     * Each entry is a pair of a unique name and the URL where it is deployed.
-     *
-     * e.g.
-     * remotes: [
-     *   ['app1', 'https://app1.example.com'],
-     *   ['app2', 'https://app2.example.com'],
-     * ]
+     * URLs (as seen by the BROWSER) where the remotes are deployed. Baked at build time: pass them as Docker build
+     * args (REMOTE_WALLET_URL / REMOTE_TRANSACTIONS_URL). Defaults match docker-compose on localhost.
      */
+    remotes: [
+      ['mfe-wallet', process.env['REMOTE_WALLET_URL'] ?? 'http://localhost:4201/'],
+      ['mfe-transactions', process.env['REMOTE_TRANSACTIONS_URL'] ?? 'http://localhost:4202/'],
+    ],
   },
   { dts: false },
 );

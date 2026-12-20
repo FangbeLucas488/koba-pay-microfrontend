@@ -134,7 +134,7 @@
     @apply rounded-2xl border border-line bg-surface;
   }
   .card-balance {
-    @apply rounded-3xl bg-green-950 p-8 text-white;
+    @apply rounded-3xl bg-green-950 p-6 text-white sm:p-8;
   }
 
   .badge {
@@ -203,5 +203,64 @@ dialog::backdrop {
 @layer base {
   th {
     text-align: inherit;
+  }
+}
+
+/*
+ * Responsive tables: below 768px a `table-stack` table becomes a list of cards. Each cell shows its column title
+ * (from its `data-label`) next to its value; the header row stays available to screen readers only.
+ * Unlayered on purpose: it must win over the Tailwind utilities (`px-6`, `whitespace-nowrap`, `min-w-*`) of the cells.
+ */
+@media (max-width: 767.98px) {
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tr,
+  .table-stack td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table-stack tr.table-row {
+    padding: 0.75rem 1rem;
+  }
+  .table-stack td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.375rem 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .table-stack td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+    text-align: left;
+  }
+  /* The first cell identifies the row: no label, left aligned. */
+  .table-stack td:first-child {
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .table-stack td:first-child::before,
+  .table-stack td[data-label='']::before {
+    content: none;
+  }
+  /* The actions cell has no title and sits at the end of the card. */
+  .table-stack td[data-label=''] {
+    justify-content: flex-end;
   }
 }

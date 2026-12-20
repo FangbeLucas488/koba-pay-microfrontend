@@ -21,7 +21,7 @@ import { Icon } from '../icon/icon';
   template: `
     <dialog
       #dialogElement
-      class="m-auto w-[min(440px,calc(100%-48px))] flex-col gap-5 rounded-2xl bg-surface p-8 text-ink open:flex"
+      class="m-auto w-[min(440px,calc(100%-48px))] flex-col gap-5 rounded-2xl bg-surface p-5 sm:p-8 text-ink open:flex"
       aria-labelledby="confirm-dialog-title"
       (close)="onNativeClose()"
     >

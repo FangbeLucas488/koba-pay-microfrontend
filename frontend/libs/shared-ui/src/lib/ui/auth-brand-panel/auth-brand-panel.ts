@@ -13,7 +13,7 @@ import { BrandMark } from '../brand-mark/brand-mark';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:
-      'relative flex min-w-0 flex-col justify-between gap-12 overflow-hidden bg-green-950 px-14 py-12 text-white',
+      'relative flex min-w-0 flex-col justify-between gap-8 overflow-hidden bg-green-950 px-6 py-8 text-white sm:px-10 md:gap-12 md:px-14 md:py-12',
     '[style.flex]': "'1 1 ' + basis() + 'px'",
   },
   template: `

@@ -15,7 +15,7 @@ const SIZE_CLASSES = {
   selector: 'app-segmented-control',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'flex max-w-full gap-1 rounded-[14px] bg-sand-100 p-1',
+    class: 'flex max-w-full gap-1 overflow-x-auto rounded-[14px] bg-sand-100 p-1',
     role: 'group',
     '[attr.aria-label]': 'groupLabel()',
   },
@@ -23,7 +23,7 @@ const SIZE_CLASSES = {
     @for (option of options(); track option.value) {
       <button
         type="button"
-        class="cursor-pointer rounded-md text-[15px] font-semibold disabled:cursor-not-allowed"
+        class="shrink-0 cursor-pointer rounded-md text-[15px] font-semibold disabled:cursor-not-allowed"
         [class]="buttonSizeClasses()"
         [class.bg-surface]="option.value === value()"
         [class.text-green-800]="option.value === value()"

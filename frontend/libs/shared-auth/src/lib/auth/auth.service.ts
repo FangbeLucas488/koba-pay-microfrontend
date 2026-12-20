@@ -132,9 +132,7 @@ export class AuthService {
       switchMap((tokens) =>
         this.http
           .get<User>(API_ENDPOINTS.auth.me, {
-            headers: new HttpHeaders({
-              Authorization: `Bearer ${tokens.accessToken}`,
-            }),
+            headers: new HttpHeaders({ Authorization: `Bearer ${tokens.accessToken}` }),
           })
           .pipe(map((user): AuthResponse => ({ ...tokens, user }))),
       ),
@@ -266,9 +264,7 @@ export class AuthService {
         if (!accessToken) return of(false);
         return this.http
           .get<User>(API_ENDPOINTS.auth.me, {
-            headers: new HttpHeaders({
-              Authorization: `Bearer ${accessToken}`,
-            }),
+            headers: new HttpHeaders({ Authorization: `Bearer ${accessToken}` }),
           })
           .pipe(
             map((user) => {
@@ -393,10 +389,7 @@ export class AuthService {
 
   /** Adds the expiry moment when the response only carries a lifetime (e.g. a stored session). */
   private withExpiry(response: AuthResponse): AuthResponse {
-    return {
-      ...response,
-      expiresAt: response.expiresAt ?? Date.now() + response.expiresIn * 1000,
-    };
+    return { ...response, expiresAt: response.expiresAt ?? Date.now() + response.expiresIn * 1000 };
   }
 
   private clearSession(): void {

@@ -30,7 +30,7 @@
 
   <!-- Chart + latest users -->
   <div class="flex flex-wrap items-stretch gap-6">
-    <section class="card flex min-w-0 flex-[3_1_480px] flex-col gap-6 p-7">
+    <section class="card flex min-w-0 flex-[3_1_480px] flex-col gap-6 p-5 sm:p-7">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-section">Dépôts et retraits sur 7 jours</h2>
         <div class="flex gap-5 text-[14px] text-ink-2">
@@ -70,7 +70,7 @@
       </div>
     </section>
 
-    <section class="card flex min-w-0 flex-[2_1_320px] flex-col gap-4 p-7">
+    <section class="card flex min-w-0 flex-[2_1_320px] flex-col gap-4 p-5 sm:p-7">
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-section">Derniers inscrits</h2>
         <a
@@ -107,7 +107,7 @@
       >
     </div>
     <div class="overflow-x-auto">
-      <table class="w-full min-w-[640px] border-collapse text-[15px]">
+      <table class="table-stack w-full border-collapse text-[15px]">
         <thead>
           <tr class="table-head">
             <th scope="col" class="px-6 py-3 font-semibold">Portefeuille</th>
@@ -120,7 +120,7 @@
         <tbody>
           @for (transaction of data.recentTransactions; track transaction.id) {
             <tr class="table-row">
-              <td class="px-6 py-4 font-medium">
+              <td data-label="Portefeuille" class="px-6 py-4 font-medium">
                 @if (transaction.walletId !== null) {
                   {{ transaction.walletId | walletNumber }}
                 } @else if (transaction.status === 'PENDING') {
@@ -129,18 +129,18 @@
                   —
                 }
               </td>
-              <td class="px-4 py-4">
+              <td data-label="Type" class="px-4 py-4">
                 <app-badge [tone]="typeTones[transaction.type]">{{
                   typeLabels[transaction.type]
                 }}</app-badge>
               </td>
-              <td class="px-4 py-4 text-ink-muted">
+              <td data-label="N°" class="px-4 py-4 text-ink-muted">
                 {{ transaction.reference | transactionReference }}
               </td>
-              <td class="px-4 py-4 text-ink-muted">
+              <td data-label="Date" class="px-4 py-4 text-ink-muted">
                 {{ transaction.createdAt | date: 'dd MMM y, HH:mm' }}
               </td>
-              <td class="px-6 py-4 text-right font-semibold whitespace-nowrap">
+              <td data-label="Montant" class="px-6 py-4 text-right font-semibold whitespace-nowrap">
                 {{ transaction.amount | signedAmount: transaction.type }}
               </td>
             </tr>

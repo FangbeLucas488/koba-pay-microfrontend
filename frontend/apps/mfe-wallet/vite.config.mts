@@ -23,6 +23,6 @@ export default defineConfig(() => ({
     coverage: {
       reportsDirectory: '../../coverage/apps/mfe-wallet',
       provider: 'v8' as const,
-    }
+    },
   },
 }));

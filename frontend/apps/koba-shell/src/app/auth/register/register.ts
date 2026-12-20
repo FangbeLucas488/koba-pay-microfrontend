@@ -12,17 +12,14 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { AuthService, extractErrorMessage } from '@koba/shared-auth';
-import {
-  AuthBrandPanel,
-  FieldError,
-  IVORIAN_PHONE_PATTERN,
-  Icon,
-  Loader,
-  showsError,
-  toInternationalPhone,
-  toLocalPhoneDigits,
-} from '@koba/shared-ui';
+import { AuthService } from '@koba/shared-auth';
+import { extractErrorMessage } from '@koba/shared-auth';
+import { IVORIAN_PHONE_PATTERN, toInternationalPhone, toLocalPhoneDigits } from '@koba/shared-ui';
+import { AuthBrandPanel } from '@koba/shared-ui';
+import { FieldError } from '@koba/shared-ui';
+import { showsError } from '@koba/shared-ui';
+import { Icon } from '@koba/shared-ui';
+import { Loader } from '@koba/shared-ui';
 
 interface RegisterFormModel {
   lastName: string;
@@ -70,10 +67,7 @@ export class Register {
     validate(path.phone, ({ value }) =>
       IVORIAN_PHONE_PATTERN.test(toLocalPhoneDigits(value()))
         ? null
-        : {
-            kind: 'phone',
-            message: 'Numéro invalide : 10 chiffres commençant par 01, 05 ou 07.',
-          },
+        : { kind: 'phone', message: 'Numéro invalide : 10 chiffres commençant par 01, 05 ou 07.' },
     );
 
     required(path.email, { message: 'Saisissez votre adresse e-mail.' });
@@ -83,20 +77,13 @@ export class Register {
     minLength(path.password, 8, {
       message: 'Le mot de passe doit contenir au moins 8 caractères.',
     });
-    pattern(path.password, /\d/, {
-      message: 'Le mot de passe doit contenir au moins un chiffre.',
-    });
+    pattern(path.password, /\d/, { message: 'Le mot de passe doit contenir au moins un chiffre.' });
 
-    required(path.confirmPassword, {
-      message: 'Confirmez votre mot de passe.',
-    });
+    required(path.confirmPassword, { message: 'Confirmez votre mot de passe.' });
     validate(path.confirmPassword, ({ value, valueOf }) =>
       value() === valueOf(path.password)
         ? null
-        : {
-            kind: 'passwordMismatch',
-            message: 'Les mots de passe ne correspondent pas.',
-          },
+        : { kind: 'passwordMismatch', message: 'Les mots de passe ne correspondent pas.' },
     );
 
     validate(path.hasAcceptedTerms, ({ value }) =>

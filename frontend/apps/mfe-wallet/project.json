@@ -4,15 +4,11 @@
   "projectType": "application",
   "prefix": "app",
   "sourceRoot": "apps/mfe-wallet/src",
-  "tags": [
-    "scope:wallet"
-  ],
+  "tags": ["scope:wallet"],
   "targets": {
     "build": {
       "executor": "@nx/angular:webpack-browser",
-      "outputs": [
-        "{options.outputPath}"
-      ],
+      "outputs": ["{options.outputPath}"],
       "defaultConfiguration": "production",
       "options": {
         "outputPath": "dist/apps/mfe-wallet",
@@ -25,9 +21,7 @@
             "input": "apps/mfe-wallet/public"
           }
         ],
-        "styles": [
-          "apps/mfe-wallet/src/styles.css"
-        ],
+        "styles": ["apps/mfe-wallet/src/styles.css"],
         "customWebpackConfig": {
           "path": "apps/mfe-wallet/webpack.config.ts"
         }
@@ -79,7 +73,8 @@
         "development": {
           "buildTarget": "mfe-wallet:build:development"
         }
-      }
+      },
+      "dependsOn": ["koba-shell:serve"]
     },
     "extract-i18n": {
       "executor": "@angular-devkit/build-angular:extract-i18n",
@@ -92,9 +87,7 @@
     },
     "test": {
       "executor": "@nx/vitest:test",
-      "outputs": [
-        "{options.reportsDirectory}"
-      ],
+      "outputs": ["{options.reportsDirectory}"],
       "options": {
         "reportsDirectory": "coverage/apps/mfe-wallet"
       }

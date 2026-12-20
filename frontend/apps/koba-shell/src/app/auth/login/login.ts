@@ -3,16 +3,15 @@ import { form, FormField, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { AuthService, extractErrorMessage } from '@koba/shared-auth';
-import {
-  AuthBrandPanel,
-  FieldError,
-  Icon,
-  Loader,
-  PasswordField,
-  showsError,
-  toInternationalPhone,
-} from '@koba/shared-ui';
+import { AuthService } from '@koba/shared-auth';
+import { extractErrorMessage } from '@koba/shared-auth';
+import { toInternationalPhone } from '@koba/shared-ui';
+import { AuthBrandPanel } from '@koba/shared-ui';
+import { FieldError } from '@koba/shared-ui';
+import { showsError } from '@koba/shared-ui';
+import { Icon } from '@koba/shared-ui';
+import { PasswordField } from '@koba/shared-ui';
+import { Loader } from '@koba/shared-ui';
 
 interface LoginFormModel {
   identifier: string;
@@ -38,9 +37,7 @@ export class Login {
   });
 
   protected readonly loginForm = form(this.loginModel, (path) => {
-    required(path.identifier, {
-      message: 'Saisissez votre téléphone ou votre e-mail.',
-    });
+    required(path.identifier, { message: 'Saisissez votre téléphone ou votre e-mail.' });
     required(path.password, { message: 'Saisissez votre mot de passe.' });
   });
 

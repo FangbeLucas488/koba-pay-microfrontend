@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { IsActiveMatchOptions, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from '@koba/shared-auth';
-import { BrandMark, Icon, IconName } from '@koba/shared-ui';
+import { BrandMark, Icon, ResponsiveSidebar, IconName } from '@koba/shared-ui';
 
 interface ClientNavigationItem {
   label: string;
@@ -59,41 +59,36 @@ const CLIENT_NAVIGATION: readonly ClientNavigationItem[] = [
 /** Layout of the client area: white sidebar + routed page. */
 @Component({
   selector: 'app-client-shell',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, BrandMark, Icon],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, BrandMark, Icon, ResponsiveSidebar],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex min-h-screen flex-wrap bg-ground' },
+  host: { class: 'flex min-h-screen flex-col bg-ground lg:flex-row' },
   template: `
-    <nav
-      aria-label="Navigation principale"
-      class="flex max-w-full min-w-0 flex-[1_1_248px] flex-col justify-between gap-8 bg-green-950 px-5 py-7 text-white"
-    >
-      <div class="flex flex-col gap-8">
-        <app-brand-mark variant="client" />
-        <div class="flex flex-col gap-1">
-          @for (item of navigationItems; track item.label) {
-            @if (item.route) {
-              <a
-                class="nav-item nav-item-admin"
-                ariaCurrentWhenActive="page"
-                routerLinkActive
-                [routerLink]="item.route"
-                [queryParams]="item.queryParams"
-                [fragment]="item.fragment"
-                [routerLinkActiveOptions]="item.activeOptions"
-              >
-                <app-icon [name]="item.icon" />
-                {{ item.label }}
-              </a>
-            } @else {
-              <a class="nav-item nav-item-client" href="#" (click)="$event.preventDefault()">
-                <app-icon [name]="item.icon" />
-                {{ item.label }}
-              </a>
-            }
-          }
-        </div>
-      </div>
+    <app-responsive-sidebar label="Navigation principale">
+      <app-brand-mark brand variant="client" />
+      <app-brand-mark brand-desktop variant="client" />
+      @for (item of navigationItems; track item.label) {
+        @if (item.route) {
+          <a
+            class="nav-item nav-item-admin"
+            ariaCurrentWhenActive="page"
+            routerLinkActive
+            [routerLink]="item.route"
+            [queryParams]="item.queryParams"
+            [fragment]="item.fragment"
+            [routerLinkActiveOptions]="item.activeOptions"
+          >
+            <app-icon [name]="item.icon" />
+            {{ item.label }}
+          </a>
+        } @else {
+          <a class="nav-item nav-item-client" href="#" (click)="$event.preventDefault()">
+            <app-icon [name]="item.icon" />
+            {{ item.label }}
+          </a>
+        }
+      }
       <button
+        footer
         type="button"
         class="nav-item nav-item-admin w-full cursor-pointer"
         (click)="authService.logout()"
@@ -101,9 +96,9 @@ const CLIENT_NAVIGATION: readonly ClientNavigationItem[] = [
         <app-icon name="logout" />
         Déconnexion
       </button>
-    </nav>
+    </app-responsive-sidebar>
 
-    <main class="flex min-w-0 flex-[999_1_560px] flex-col p-10">
+    <main class="flex min-w-0 flex-1 flex-col p-4 sm:p-6 lg:p-10">
       <router-outlet />
     </main>
   `,

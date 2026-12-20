@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { ToastKind, ToastService } from '../../services/toast.service';
+import { Icon, IconName } from '../icon/icon';
 
 interface ToastAppearance {
+  icon: IconName;
   iconWrapper: string;
   progressBar: string;
   role: 'status' | 'alert';
@@ -10,16 +12,19 @@ interface ToastAppearance {
 
 const TOAST_APPEARANCE: Readonly<Record<ToastKind, ToastAppearance>> = {
   success: {
+    icon: 'check',
     iconWrapper: 'bg-green-50 text-green-700',
     progressBar: 'bg-green-700',
     role: 'status',
   },
   error: {
+    icon: 'alert-circle',
     iconWrapper: 'bg-danger-bg text-danger',
     progressBar: 'bg-danger',
     role: 'alert',
   },
   info: {
+    icon: 'info',
     iconWrapper: 'bg-sand-100 text-ink-2',
     progressBar: 'bg-ink-muted',
     role: 'status',
@@ -29,6 +34,7 @@ const TOAST_APPEARANCE: Readonly<Record<ToastKind, ToastAppearance>> = {
 /** Mount once in the root component. Renders every toast pushed through `ToastService`. */
 @Component({
   selector: 'app-toast-container',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -46,52 +52,7 @@ const TOAST_APPEARANCE: Readonly<Record<ToastKind, ToastAppearance>> = {
               class="grid size-9 shrink-0 place-items-center rounded-full"
               [class]="appearance[toast.kind].iconWrapper"
             >
-              @switch (toast.kind) {
-                @case ('success') {
-                  <svg
-                    viewBox="0 0 24 24"
-                    class="size-5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.4"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                }
-                @case ('error') {
-                  <svg
-                    viewBox="0 0 24 24"
-                    class="size-5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 8v5M12 16.5v.01" />
-                  </svg>
-                }
-                @default {
-                  <svg
-                    viewBox="0 0 24 24"
-                    class="size-5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 11v5M12 7.5v.01" />
-                  </svg>
-                }
-              }
+              <app-icon [name]="appearance[toast.kind].icon" [size]="20" [strokeWidth]="2.2" />
             </span>
 
             <div class="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
@@ -107,17 +68,7 @@ const TOAST_APPEARANCE: Readonly<Record<ToastKind, ToastAppearance>> = {
               aria-label="Fermer la notification"
               (click)="toastService.dismiss(toast.id)"
             >
-              <svg
-                viewBox="0 0 24 24"
-                class="size-4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                aria-hidden="true"
-              >
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
+              <app-icon name="close" [size]="16" [strokeWidth]="2" />
             </button>
           </div>
 

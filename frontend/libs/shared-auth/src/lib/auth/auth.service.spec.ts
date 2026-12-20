@@ -47,10 +47,7 @@ describe('AuthService restored session', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        {
-          provide: AppConfigService,
-          useValue: { gatewayUrl: 'http://localhost:8000' },
-        },
+        { provide: AppConfigService, useValue: { gatewayUrl: 'http://localhost:8000' } },
         { provide: Router, useValue: { navigate } },
       ],
     });

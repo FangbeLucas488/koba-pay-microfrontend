@@ -1,14 +1,38 @@
-# Interim image (week 1): serves the three prebuilt bundles. Run `npm run build` first.
-# Proper containerisation of the shell and the remotes is part of week 3.
-FROM node:24-alpine
-WORKDIR /app
+# syntax=docker/dockerfile:1
+#
+# One image per micro front-end, all served by Nginx (unprivileged, port 8080).
+# The apps are NOT built here: build first on the host (`npm run build`), the images only copy `dist/apps/*`.
+#
+#   npm run build
+#   docker build --target shell        -t koba-pay-shell .
+#   docker build --target wallet       -t koba-pay-mfe-wallet .
+#   docker build --target transactions -t koba-pay-mfe-transactions .
+#
+# The URLs of the remotes (as seen by the BROWSER) are baked into the shell bundle at build time:
+#   REMOTE_WALLET_URL=https://wallet.example.com/ REMOTE_TRANSACTIONS_URL=https://tx.example.com/ npm run build
 
-RUN npm install -g serve
+# ---------------------------------------------------------------- shell
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS shell
+COPY docker/nginx/security-headers.conf /etc/nginx/security-headers.conf
+COPY docker/nginx/shell.conf.template /etc/nginx/templates/default.conf.template
+COPY dist/apps/koba-shell /usr/share/nginx/html
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
 
-COPY dist/apps ./apps
+# ---------------------------------------------------------------- mfe-wallet
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS wallet
+ENV SHELL_ORIGIN=http://localhost:4200
+COPY docker/nginx/security-headers.conf /etc/nginx/security-headers.conf
+COPY docker/nginx/remote.conf.template /etc/nginx/templates/default.conf.template
+COPY dist/apps/mfe-wallet /usr/share/nginx/html
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
 
-USER node
-EXPOSE 4200 4201 4202
-
-# The shell needs the SPA fallback (-s); the remotes are plain static folders fetched cross-origin (--cors).
-CMD ["sh", "-c", "serve --cors apps/mfe-wallet -l 4201 & serve --cors apps/mfe-transactions -l 4202 & exec serve -s apps/koba-shell -l 4200"]
+# ---------------------------------------------------------------- mfe-transactions
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS transactions
+ENV SHELL_ORIGIN=http://localhost:4200
+COPY docker/nginx/security-headers.conf /etc/nginx/security-headers.conf
+COPY docker/nginx/remote.conf.template /etc/nginx/templates/default.conf.template
+COPY dist/apps/mfe-transactions /usr/share/nginx/html
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1

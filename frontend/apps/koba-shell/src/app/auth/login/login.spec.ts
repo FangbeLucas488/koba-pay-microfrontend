@@ -3,7 +3,8 @@ import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthService, extractErrorMessage } from '@koba/shared-auth';
+import { AuthService } from '@koba/shared-auth';
+import { extractErrorMessage } from '@koba/shared-auth';
 import { toInternationalPhone } from '@koba/shared-ui';
 import { Login } from './login';
 
@@ -149,11 +150,7 @@ describe('Login (login page)', () => {
     });
 
     it('passes the "remember me" choice to the authentication service', async () => {
-      fillForm({
-        identifier: 'awa@example.com',
-        password: 'secret123',
-        rememberMe: true,
-      });
+      fillForm({ identifier: 'awa@example.com', password: 'secret123', rememberMe: true });
 
       submitForm();
 
@@ -162,10 +159,7 @@ describe('Login (login page)', () => {
     });
 
     it('trims and lower-cases an e-mail address', async () => {
-      fillForm({
-        identifier: '  Awa.KONE@Example.COM  ',
-        password: 'secret123',
-      });
+      fillForm({ identifier: '  Awa.KONE@Example.COM  ', password: 'secret123' });
 
       submitForm();
 

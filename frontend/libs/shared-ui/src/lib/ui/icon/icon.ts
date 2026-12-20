@@ -5,11 +5,15 @@ import {
   lucideArrowLeftRight,
   lucideArrowUp,
   lucideBell,
+  lucideCheck,
+  lucideCircleAlert,
   lucideEye,
   lucideEyeOff,
   lucideHistory,
+  lucideInfo,
   lucideLayoutGrid,
   lucideLogOut,
+  lucideMenu,
   lucidePencil,
   lucidePlus,
   lucideSearch,
@@ -18,6 +22,7 @@ import {
   lucideUndo2,
   lucideUser,
   lucideUsers,
+  lucideX,
   lucideWallet,
   lucideWalletCards,
 } from '@ng-icons/lucide';
@@ -42,6 +47,11 @@ const ICON_MAP = {
   swap: 'lucideArrowLeftRight',
   user: 'lucideUser',
   users: 'lucideUsers',
+  menu: 'lucideMenu',
+  close: 'lucideX',
+  check: 'lucideCheck',
+  'alert-circle': 'lucideCircleAlert',
+  info: 'lucideInfo',
 } as const;
 
 export type IconName = keyof typeof ICON_MAP;
@@ -56,11 +66,15 @@ export type IconName = keyof typeof ICON_MAP;
       lucideArrowLeftRight,
       lucideArrowUp,
       lucideBell,
+      lucideCheck,
+      lucideCircleAlert,
       lucideEye,
       lucideEyeOff,
       lucideHistory,
+      lucideInfo,
       lucideLayoutGrid,
       lucideLogOut,
+      lucideMenu,
       lucidePencil,
       lucidePlus,
       lucideSearch,
@@ -70,9 +84,17 @@ export type IconName = keyof typeof ICON_MAP;
       lucideUser,
       lucideUsers,
       lucideWallet,
+      lucideX,
       lucideWalletCards,
     }),
   ],
+  // The box is sized by the host itself (not only by the inner svg) and never shrinks in a flex row, so an icon
+  // keeps the same footprint whatever its container does; `size` is in px (default 20, 24 for large buttons).
+  host: {
+    'aria-hidden': 'true',
+    '[style.width.px]': 'size()',
+    '[style.height.px]': 'size()',
+  },
   template: `<ng-icon
     [name]="iconName()"
     [size]="size().toString()"
@@ -81,12 +103,17 @@ export type IconName = keyof typeof ICON_MAP;
   styles: `
     :host {
       display: inline-flex;
+      flex: none;
+      align-items: center;
+      justify-content: center;
       line-height: 0;
     }
   `,
 })
 export class Icon {
+  /** Icon to draw. All icons come from `@ng-icons/lucide`; add new ones to `ICON_MAP` and `provideIcons`. */
   readonly name = input.required<IconName>();
+  /** Width and height in px. */
   readonly size = input<number>(20);
   readonly strokeWidth = input<number>(1.8);
 

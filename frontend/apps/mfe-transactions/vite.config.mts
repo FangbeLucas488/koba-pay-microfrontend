@@ -23,6 +23,6 @@ export default defineConfig(() => ({
     coverage: {
       reportsDirectory: '../../coverage/apps/mfe-transactions',
       provider: 'v8' as const,
-    }
+    },
   },
 }));
