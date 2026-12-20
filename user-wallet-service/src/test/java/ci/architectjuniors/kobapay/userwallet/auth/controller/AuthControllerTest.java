@@ -1,0 +1,147 @@
+package ci.architectjuniors.kobapay.userwallet.auth.controller;
+
+import ci.architectjuniors.kobapay.common.exception.DuplicateResourceException;
+import ci.architectjuniors.kobapay.userwallet.controller.AuthController;
+import ci.architectjuniors.kobapay.userwallet.model.dto.auth.RegisterRequest;
+import ci.architectjuniors.kobapay.userwallet.service.auth.AuthService;
+import ci.architectjuniors.kobapay.userwallet.service.user.UserService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/**
+ * Tests for the HTTP layer of AuthController (request validation, status codes,
+ * JSON format).
+ *
+ * The service is mocked: business logic is NOT tested here.
+ */
+@WebMvcTest(AuthController.class)
+@AutoConfigureMockMvc(addFilters = false) // Security filters are disabled here; security is tested in
+        // WalletControllerSecurityTest.
+class AuthControllerTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JsonMapper objectMapper;
+
+    @MockitoBean
+    AuthService authService;
+
+    @MockitoBean
+    UserService userService;
+
+    private static RegisterRequest register(
+            String lastName,
+            String phone,
+            String email,
+            String password) {
+        return new RegisterRequest(lastName, "Yoann", phone, email, password);
+    }
+
+    private String json(Object o) throws Exception {
+        return objectMapper.writeValueAsString(o);
+    }
+
+    private void postRegister(RegisterRequest request) throws Exception {
+        mvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(request)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(authService);
+    }
+
+    // ---------- Register ----------
+
+    @Test
+    void register_valid_returns201WithoutTokens() throws Exception {
+        when(authService.register(any())).thenReturn(null);
+
+        mvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(register(
+                                "Emmanuel",
+                                "0701020304",
+                                "yoann@kobapay.ci",
+                                "Secret123"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.accessToken").doesNotExist())
+                .andExpect(jsonPath("$.refreshToken").doesNotExist());
+    }
+
+    @Test
+    void register_duplicate_returns409() throws Exception {
+        when(authService.register(any()))
+                .thenThrow(new DuplicateResourceException("Cet email est déjà utilisé"));
+
+        mvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(register(
+                                "Emmanuel",
+                                "0701020304",
+                                "yoann@kobapay.ci",
+                                "Secret123"))))
+                .andExpect(status().isConflict());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "short1A", "onlyletters", "12345678", "Accentué123é" })
+    void register_weakOrInvalidPassword_returns400(String password) throws Exception {
+        postRegister(register("Emmanuel", "0701020304", "yoann@kobapay.ci", password));
+    }
+
+    @Test
+    void register_passwordTooLong_returns400() throws Exception {
+        postRegister(register(
+                "Emmanuel",
+                "0701020304",
+                "yoann@kobapay.ci",
+                "a1".repeat(33)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "0201020304", "070102030", "+22507010203045", "abc", "07 01 02 03 04" })
+    void register_invalidPhone_returns400(String phone) throws Exception {
+        postRegister(register("Emmanuel", phone, "yoann@kobapay.ci", "Secret123"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "pas-un-email", "a@b", "a b@c.ci", "@kobapay.ci" })
+    void register_invalidEmail_returns400(String email) throws Exception {
+        postRegister(register("Emmanuel", "0701020304", email, "Secret123"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "<script>alert(1)</script>",
+            "Robert'); DROP TABLE users;--",
+            "",
+            "  ",
+            "123"
+    })
+    void register_invalidName_returns400(String name) throws Exception {
+        postRegister(register(name, "0701020304", "yoann@kobapay.ci", "Secret123"));
+    }
+
+    @Test
+    void register_malformedJson_returns400() throws Exception {
+        mvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{pas du json"))
+                .andExpect(status().isBadRequest());
+    }
+}
