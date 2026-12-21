@@ -1,0 +1,39 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Targets are the ports published on the host by the services (Docker or IDE). Change them here if you move a port.
+  # The "application" label is set here (not by the services), so every dashboard and alert groups by it.
+  - job_name: kobapay
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8080"]
+        labels:
+          application: user-wallet-service
+      - targets: ["host.docker.internal:8081"]
+        labels:
+          application: transaction-management-service
+      - targets: ["host.docker.internal:8000"]
+        labels:
+          application: kobapay-gateway
+      - targets: ["host.docker.internal:8761"]
+        labels:
+          application: kobapay-discovery-server
+
+  # Infrastructure the services depend on. Separate job so the "Services up" panel and the service alerts stay
+  # about the KobaPay services only. RabbitMQ: rabbitmq_prometheus plugin (port 15692). Keycloak: management
+  # port 9000 with KC_METRICS_ENABLED=true (see the root docker-compose.yaml).
+  - job_name: kobapay-infra
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:15692"]
+        labels:
+          application: rabbitmq
+      - targets: ["host.docker.internal:9000"]
+        labels:
+          application: keycloak
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

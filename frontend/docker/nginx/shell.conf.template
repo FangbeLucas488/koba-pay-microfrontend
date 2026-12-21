@@ -1,0 +1,44 @@
+# koba-shell: Angular SPA host. Deep links (/wallet, /admin/users...) fall back to index.html.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/javascript text/javascript application/json image/svg+xml;
+
+    include /etc/nginx/security-headers.conf;
+
+    # Health check for Docker / orchestrators.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Entry points and runtime config: always revalidated so a new release or a new config.json is picked up at once.
+    location ~* ^/(index\.html|config\.json)$ {
+        include /etc/nginx/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
+    }
+
+    # Content-hashed build output (main.<hash>.js, styles.<hash>.css...): cache for a year.
+    location ~* \.(?:js|mjs|css|woff2?|ttf|svg|png|jpe?g|webp|ico)$ {
+        include /etc/nginx/security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # SPA fallback.
+    location / {
+        include /etc/nginx/security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri $uri/ /index.html;
+    }
+}

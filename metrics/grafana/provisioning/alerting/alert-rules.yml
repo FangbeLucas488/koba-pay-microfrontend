@@ -1,0 +1,249 @@
+apiVersion: 1
+
+# NB: Grafana expands $VAR in provisioning files and "$$" is NOT reliably unescaped in alert rules (the e-mail then showed
+# the raw "{{ ... .Labels ... }}" text). So the annotations never contain a "$": they use the dot form of the template
+# data (.Labels, .Values), which Grafana exposes under the same names as $labels / $values.
+
+# Five alerts, one rule each. Every rule is evaluated once per minute and fires per application (and per instance
+# when the metric has one). Pipeline of a rule: A = Prometheus query, B = last value, C = threshold.
+# Thresholds use "gte" so the rule fires at the exact value written in its title (>= 80 %, >= 70 %).
+# Each rule links to the "KobaPay - Metrics" dashboard (uid kobapay-overview) through __dashboardUid__ / __panelId__,
+# which fills .DashboardURL and .PanelURL in the email template.
+# The wording of each e-mail (what happened, impact, what to do) lives in contact-points.yml, one body per rule.
+# Annotations read by the email template (kobapay-email):
+#   title     = French alert name shown in the subject and the alert block
+#   metric    = what the measured value is
+#   value     = measured value, formatted by the rule (it knows the unit)
+#   threshold = threshold shown next to the value
+groups:
+  - orgId: 1
+    name: kobapay-alerts
+    folder: KobaPay
+    interval: 1m
+    rules:
+      # ------------------------------------------------------------------ JVM heap >= 80 %
+      - uid: kobapay-jvm-heap-high
+        title: JVM heap ≥ 80%
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          title: "Mémoire JVM saturée"
+          metric: "Heap JVM utilisée"
+          value: "{{ humanizePercentage .Values.B.Value }}"
+          threshold: "80 %"
+          __dashboardUid__: kobapay-overview
+          __panelId__: "22"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # Used heap / maximum heap. The maximum is taken with max(): some G1 pools report -1 as their own maximum.
+              expr: >-
+                sum by (application, instance) (jvm_memory_used_bytes{area="heap"})
+                / max by (application, instance) (jvm_memory_max_bytes{area="heap"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: { mode: dropNN }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gte, params: [0.8] }
+
+      # ------------------------------------------------------------------ HTTP 5xx >= 70 % of the requests
+      - uid: kobapay-http-5xx-high
+        title: HTTP 5xx errors ≥ 70%
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          title: "Taux d'erreurs 5xx critique"
+          metric: "Part des requêtes en 5xx (5 dernières minutes)"
+          value: "{{ humanizePercentage .Values.B.Value }}"
+          threshold: "70 %"
+          __dashboardUid__: kobapay-overview
+          __panelId__: "12"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # Share of 5xx among the requests of the last 5 minutes (actuator calls excluded, they would dilute it).
+              # "and ... >= 5": ignored below 5 requests in the window, so one failed request on a quiet service never fires.
+              expr: >-
+                (
+                  sum by (application) (rate(http_server_requests_seconds_count{status=~"5..", uri!~"/actuator.*"}[5m]))
+                  / sum by (application) (rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m]))
+                )
+                and
+                sum by (application) (increase(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m])) >= 5
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: { mode: dropNN }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gte, params: [0.7] }
+
+      # ------------------------------------------------------------------ Disk >= 70 %
+      - uid: kobapay-disk-high
+        title: Disk usage ≥ 70%
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          title: "Disque presque plein"
+          metric: "Espace disque utilisé"
+          value: "{{ humanizePercentage .Values.B.Value }}"
+          threshold: "70 %"
+          __dashboardUid__: kobapay-overview
+          __panelId__: "31"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                1 - (max by (application, instance) (disk_free_bytes)
+                / max by (application, instance) (disk_total_bytes))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: { mode: dropNN }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gte, params: [0.7] }
+
+      # ------------------------------------------------------------------ Service down
+      # The three rules above use noDataState: OK, so a stopped service (no metrics at all) would never fire them.
+      # This rule covers that case with the "up" metric, which Prometheus sets to 0 when a scrape fails.
+      - uid: kobapay-service-down
+        title: Service down
+        condition: C
+        for: 1m
+        # No "up" series at all means Prometheus lost its targets: treat it as an outage, not as "all good".
+        noDataState: Alerting
+        execErrState: Error
+        labels:
+          # critical: routed to the 30-minute reminder policy of the contact point file.
+          severity: critical
+        annotations:
+          title: "Service injoignable"
+          metric: "Dernier scrape Prometheus"
+          value: "{{ if .Labels.application }}{{ if eq .Values.B.Value 1.0 }}réussi (up = 1){{ else }}échec (up = 0){{ end }}{{ else }}aucune série up reçue{{ end }}"
+          threshold: "up = 1 attendu"
+          __dashboardUid__: kobapay-overview
+          __panelId__: "2"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # 1 = last scrape succeeded, 0 = target unreachable. Limited to the KobaPay services.
+              expr: up{job="kobapay"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: { mode: dropNN }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                # Fires when up < 1, i.e. when the scrape failed.
+                - evaluator: { type: lt, params: [1] }
+
+      # ------------------------------------------------------------------ Infrastructure down (RabbitMQ, Keycloak)
+      # Same logic as "Service down", on the kobapay-infra job (see prometheus.yml). noDataState OK: if the job is not
+      # scraped at all (older Prometheus config), nothing fires.
+      - uid: kobapay-infra-down
+        title: Infrastructure down
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          title: "Infrastructure injoignable"
+          metric: "Dernier scrape Prometheus"
+          value: "{{ if eq .Values.B.Value 1.0 }}réussi (up = 1){{ else }}échec (up = 0){{ end }}"
+          threshold: "up = 1 attendu"
+          __dashboardUid__: kobapay-overview
+          __panelId__: "2"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              # 1 = last scrape succeeded, 0 = component unreachable.
+              expr: up{job="kobapay-infra"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: { mode: dropNN }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: lt, params: [1] }
