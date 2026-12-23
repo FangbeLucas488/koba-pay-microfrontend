@@ -61,7 +61,7 @@ const TYPE_OPTIONS: readonly SegmentedOption<TransactionType>[] = [
 /**
  * Back-office transaction screen.
  * - `/admin/transactions/new`: records a deposit or a withdrawal on a wallet.
- * - `/admin/transactions/:id`: read-only consultation of an existing transaction.
+ * - `/admin/transactions/:id`: read-only view of an existing transaction.
  */
 @Component({
   selector: 'app-admin-transaction-form',
@@ -202,7 +202,7 @@ export class AdminTransactionForm {
       });
     });
 
-    // Consultation: fill the form with the loaded transaction.
+    // Viewing: fill the form with the loaded transaction.
     effect(() => {
       const transaction = this.viewedTransaction();
       if (!transaction) return;

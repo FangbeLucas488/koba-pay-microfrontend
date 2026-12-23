@@ -10,7 +10,7 @@ const SIZE_CLASSES = {
   sm: 'h-10 px-4',
 } as const;
 
-/** Pill-shaped single-choice toggle (e.g. "Dépôt" / "Retrait"). */
+/** Pill-shaped single-choice toggle (e.g. "Deposit" / "Withdrawal"). */
 @Component({
   selector: 'app-segmented-control',
   changeDetection: ChangeDetectionStrategy.OnPush,

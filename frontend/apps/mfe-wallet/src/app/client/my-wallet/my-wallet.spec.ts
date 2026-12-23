@@ -8,7 +8,7 @@ import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { API_ENDPOINTS, AuthService } from '@koba/shared-auth';
+import { API_ENDPOINTS, SessionStore } from '@koba/shared-auth';
 import { ClientWalletStore } from '../../services/client-wallet.store';
 import { MyWallet } from './my-wallet';
 
@@ -136,7 +136,7 @@ describe('MyWallet (client dashboard)', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { currentUser } },
+        { provide: SessionStore, useValue: { currentUser } },
         {
           provide: ClientWalletStore,
           useValue: { wallet: currentWallet, reload: reloadWalletStore },

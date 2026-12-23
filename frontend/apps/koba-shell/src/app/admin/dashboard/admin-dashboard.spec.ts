@@ -5,7 +5,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { API_ENDPOINTS, AuthService } from '@koba/shared-auth';
+import { API_ENDPOINTS } from '@koba/shared-auth';
+import { AuthService } from '../../session/auth.service';
 import { AdminDashboard } from './admin-dashboard';
 
 const TODAY = new Date(2026, 9, 19, 12, 0, 0);

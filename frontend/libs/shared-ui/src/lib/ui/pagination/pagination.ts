@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { FcfaPipe } from '../../pipes/fcfa.pipe';
 
-/** "Page 1 sur 12" with previous / next buttons. `pageIndex` is zero-based. */
+/** "Page 1 of 12" with previous / next buttons. `pageIndex` is zero-based. */
 @Component({
   selector: 'app-pagination',
   imports: [FcfaPipe],

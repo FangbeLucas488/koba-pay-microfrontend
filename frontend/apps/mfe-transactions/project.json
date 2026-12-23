@@ -1,113 +1,28 @@
 {
   "name": "mfe-transactions",
-  "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "projectType": "application",
-  "prefix": "app",
-  "sourceRoot": "apps/mfe-transactions/src",
-  "tags": ["scope:transactions"],
+  "implicitDependencies": [
+    "@koba/shared-auth",
+    "@koba/shared-ui"
+  ],
+  "tags": [
+    "type:app",
+    "scope:transactions"
+  ],
   "targets": {
-    "build": {
-      "executor": "@nx/angular:webpack-browser",
-      "outputs": ["{options.outputPath}"],
-      "defaultConfiguration": "production",
-      "options": {
-        "outputPath": "dist/apps/mfe-transactions",
-        "index": "apps/mfe-transactions/src/index.html",
-        "main": "apps/mfe-transactions/src/main.ts",
-        "tsConfig": "apps/mfe-transactions/tsconfig.app.json",
-        "assets": [
-          {
-            "glob": "**/*",
-            "input": "apps/mfe-transactions/public"
-          }
-        ],
-        "styles": ["apps/mfe-transactions/src/styles.css"],
-        "customWebpackConfig": {
-          "path": "apps/mfe-transactions/webpack.config.ts"
-        }
-      },
-      "configurations": {
-        "production": {
-          "budgets": [
-            {
-              "type": "initial",
-              "maximumWarning": "500kb",
-              "maximumError": "1mb"
-            },
-            {
-              "type": "anyComponentStyle",
-              "maximumWarning": "4kb",
-              "maximumError": "8kb"
-            }
-          ],
-          "outputHashing": "all",
-          "customWebpackConfig": {
-            "path": "apps/mfe-transactions/webpack.prod.config.ts"
-          }
-        },
-        "development": {
-          "buildOptimizer": false,
-          "optimization": false,
-          "vendorChunk": true,
-          "extractLicenses": false,
-          "sourceMap": true,
-          "namedChunks": true
-        }
-      }
-    },
-    "serve": {
-      "continuous": true,
-      "executor": "@nx/angular:dev-server",
-      "defaultConfiguration": "development",
-      "options": {
-        "port": 4202,
-        "publicHost": "http://localhost:4202",
-        "headers": {
-          "Access-Control-Allow-Origin": "*"
-        }
-      },
-      "configurations": {
-        "production": {
-          "buildTarget": "mfe-transactions:build:production"
-        },
-        "development": {
-          "buildTarget": "mfe-transactions:build:development"
-        }
-      },
-      "dependsOn": ["koba-shell:serve"]
-    },
-    "extract-i18n": {
-      "executor": "@angular-devkit/build-angular:extract-i18n",
-      "options": {
-        "buildTarget": "mfe-transactions:build"
-      }
-    },
     "lint": {
-      "executor": "@nx/eslint:lint"
-    },
-    "test": {
-      "executor": "@nx/vitest:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/eslint.config.mjs"
+      ],
       "options": {
-        "reportsDirectory": "coverage/apps/mfe-transactions"
-      }
-    },
-    "serve-static": {
-      "continuous": true,
-      "executor": "@nx/web:file-server",
-      "defaultConfiguration": "production",
-      "options": {
-        "buildTarget": "mfe-transactions:build",
-        "port": 4202,
-        "watch": false
-      },
-      "configurations": {
-        "development": {
-          "buildTarget": "mfe-transactions:build:development"
-        },
-        "production": {
-          "buildTarget": "mfe-transactions:build:production"
-        }
+        "commands": [
+          "npm run lint --prefix {projectRoot}",
+          "eslint -c eslint.config.mjs {projectRoot}/src"
+        ],
+        "parallel": false
       }
     }
   }

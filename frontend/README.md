@@ -1,104 +1,90 @@
-# KobaPay — Front-end micro-frontends (Semaine 1)
+# KobaPay — Front-end micro-frontends
 
-Architecture micro front-end **Angular 22 + Module Federation (Webpack) + Nx 23 + Tailwind CSS 4**.
+Angular 22 + Module Federation + Nx 23 + Tailwind CSS 4.
 
-| Projet                                   | Type   | Port | Rôle                                                                                                  |
-| ---------------------------------------- | ------ | ---- | ----------------------------------------------------------------------------------------------------- |
-| `apps/koba-shell`                        | host   | 4200 | Login / inscription, layouts client et admin, routing, dashboard admin, session unique                |
-| `apps/mfe-wallet`                        | remote | 4201 | Domaine User Wallet : portefeuille, dépôt/retrait, transfert, admin utilisateurs et portefeuilles     |
-| `apps/mfe-transactions`                  | remote | 4202 | Domaine Transaction : historique client, admin transactions, inversion de transfert                   |
-| `libs/shared-auth` (`@koba/shared-auth`) | lib    | –    | Session (Signals), intercepteurs (URL gateway + `Authorization: Bearer`), guards, config, modèles API |
-| `libs/shared-ui` (`@koba/shared-ui`)     | lib    | –    | Composants UI, pipes, helpers d'affichage, toasts, thème Tailwind                                     |
+La racine ne contient que **Nx**, son plugin ESLint et ce qu'il faut pour l'exécuter. Chaque application a son `package.json`, son `package-lock.json`,
+ses `node_modules` et ses fichiers de build. Il n'y a pas de workspace npm.
 
-## Démarrage
+Les librairies de `libs/` sont gérées par Nx et livrées en sources : ni dépendances, ni `node_modules`, ni build.
+Leur `package.json` ne sert qu'à les nommer et à exposer leur point d'entrée.
 
-```bash
-npm install            # .npmrc active legacy-peer-deps
-npm start              # nx serve koba-shell : lance le shell (4200) et les deux remotes (4201, 4202)
-npm test               # 166 tests (vitest) sur les 5 projets
-npm run lint           # inclut les règles de découplage
-npm run build          # dist/apps/{koba-shell,mfe-wallet,mfe-transactions}
-```
+| Projet              | Port | Rôle                                                             |
+| ------------------- | ---- | ---------------------------------------------------------------- |
+| `apps/koba-shell`   | 4200 | Hôte : login, layouts, dashboard admin, session Keycloak         |
+| `apps/mfe-wallet`   | 4201 | Portefeuille, dépôt/retrait, transfert, admin utilisateurs       |
+| `apps/mfe-transactions` | 4202 | Historique, admin transactions                               |
+| `libs/shared-auth`  | –    | Contrat commun : bus Mitt, session, intercepteur JWT, guards, modèles  |
+| `libs/shared-ui`    | –    | Composants UI, pipes, thème                                      |
 
-Le backend (gateway `:8000`, Keycloak) se lance avec le `docker-compose.yaml` à la racine du dépôt.
-`public/config.json` de chaque app contient l'URL de la gateway.
-
-## Connexion partagée
-
-- Login par **formulaires personnalisés** du shell : `POST /identity-service/token` via la gateway (grant `password`
-  du client public `kobapay-web`, déjà activé dans le realm : aucune modification de `kobapay-realm.json`).
-- `AuthService` (`@koba/shared-auth`, **singleton** Module Federation) garde la session ; shell et remotes lisent
-  le même token. `provideKobaAuth()` ajoute `Authorization: Bearer <jwt>` à chaque appel gateway, refresh
-  automatique sur 401 (verrou inter-onglets), session restaurée au rechargement.
-- Inscription : formulaire du shell -> `POST /user-wallet-service/auth/register`, puis connexion automatique.
-
-## Responsive
-
-Mobile first, breakpoints Tailwind par défaut (testés à 360, 768 et 1280 px, aucun scroll horizontal de page).
-
-- **Navigation** : `ResponsiveSidebar` (`@koba/shared-ui`, utilisée par les deux layouts). Dès `lg` (1024 px) : sidebar fixe.
-  En dessous : barre du haut + tiroir (fermé par Échap, clic extérieur ou navigation).
-- **Tableaux** : classe `table-stack` + `data-label` sur chaque `<td>` ; sous 768 px chaque ligne devient une carte
-  (CSS dans `koba-theme.css`). Au-dessus, le tableau défile horizontalement dans sa carte si besoin.
-- **Pages d'authentification** : panneau de marque compact sur mobile ; marges et paddings réduits (`p-4 sm:p-6 lg:p-10`).
-- Dev avec rechargement des remotes : `nx serve koba-shell --devRemotes=mfe-wallet,mfe-transactions`
-  (les remotes envoient `Access-Control-Allow-Origin`).
-
-## Docker + Nginx
-
-Le `Dockerfile` produit **une image Nginx par micro front-end** à partir de la build déjà faite (`dist/apps/*`, pas de rebuild dans Docker) (`nginx-unprivileged`, port 8080) :
-
-| Cible | Image | Port hôte | Rôle |
-|---|---|---|---|
-| `shell` | `koba-pay-shell` | 4200 | SPA, fallback `index.html` pour les deep links |
-| `wallet` | `koba-pay-mfe-wallet` | 4201 | fichiers statiques du remote, CORS limité au shell |
-| `transactions` | `koba-pay-mfe-transactions` | 4202 | idem |
+## Commandes (depuis la racine)
 
 ```bash
-npm run build                                 # dans frontend/ : obligatoire avant Docker
-docker compose up -d --build koba-shell      # à la racine du dépôt (démarre aussi les deux remotes)
+npm install        # installe Nx et son plugin ESLint
+npm run setup      # installe chaque application
+npm start          # shell + 2 remotes
+npm test
+npm run lint
+npm run build      # apps/<app>/dist
 ```
 
-- Config Nginx dans `docker/nginx/` : gzip, cache 1 an (`immutable`) sur les fichiers hashés, `no-cache` sur
-  `index.html`, `config.json`, `remoteEntry.mjs` et `mf-manifest.json`, MIME JavaScript pour `.mjs`, `/healthz`.
-- Remotes : `Access-Control-Allow-Origin` = variable `SHELL_ORIGIN` (défaut `http://localhost:4200`), jamais `*`.
-- URLs des remotes vues **par le navigateur**, figées à la build du shell : variables `REMOTE_WALLET_URL` /
-  `REMOTE_TRANSACTIONS_URL` au moment du `npm run build` (défaut : `localhost:4201/4202`).
-- `config.json` (URL de la gateway) n'est pas mis en cache : montez votre propre fichier sur
-  `/usr/share/nginx/html/config.json` pour changer d'environnement sans rebuild.
-- Hors Docker, ces configs ont été testées avec un Nginx local sur la build de production (headers, cache, CORS,
-  fallback SPA, parcours client et admin complet). Les images elles-mêmes n'ont pas pu être construites dans
-  l'environnement de développement (pas de démon Docker).
+Un projet seul : `cd apps/mfe-wallet && npm ci && npm run build`.
 
-## URLs (inchangées par rapport au monolithe)
+Chaque app lie les libs dans ses `node_modules` (`file:../../libs/...`, `preserveSymlinks`) et les compile avec ses
+propres dépendances. Une dépendance utilisée par une lib doit donc être déclarée dans **chaque** app.
 
-| URL                                                                         | Remote                             |
-| --------------------------------------------------------------------------- | ---------------------------------- |
-| `/wallet`, `/operation`, `/transfer`                                        | mfe-wallet (`./Routes`)            |
-| `/transactions`                                                             | mfe-transactions (`./Routes`)      |
-| `/admin/users`, `/admin/users/new`, `/admin/users/:id`, `/admin/wallets`    | mfe-wallet (`./AdminRoutes`)       |
-| `/admin/transactions`, `/admin/transactions/new`, `/admin/transactions/:id` | mfe-transactions (`./AdminRoutes`) |
+Tests et lint des libs : `npx nx test @koba/shared-ui`, `npx nx lint @koba/shared-ui`. Ils utilisent l'outillage
+de `apps/koba-shell` (`vitest.libs.config.mts`, `eslint.libs.config.mjs`), qui doit être installé.
 
-Le shell associe chaque préfixe à son remote avec `remoteOwns(...)` (`apps/koba-shell/src/app/routing`) :
-un remote n'est téléchargé que lorsqu'une de ses URLs est visitée.
+En dev, le shell se recharge tout seul ; après une modification dans un remote, rafraîchir la page à la main
+(le rechargement automatique des remotes faisait boucler la page du shell).
 
-## Règles de découplage (`eslint.config.mjs`)
+Ajouter une dépendance : dans le dossier du projet concerné (`npm install <paquet>`), jamais à la racine.
 
-- `scope:wallet` et `scope:transactions` ne peuvent dépendre que de `scope:shared` : **aucun import entre remotes,
-  ni vers le shell**.
-- `scope:shared` (les libs) ne dépend d'aucune application.
-- Le shell atteint les remotes uniquement à l'exécution (`import('mfe-wallet/Routes')`).
+## Frontières entre projets
 
-## Points d'attention Module Federation
+`@nx/enforce-module-boundaries` (`eslint.config.mjs` à la racine) tourne avec `lint` de chaque projet :
+une application ne dépend que des librairies, jamais d'une autre application. Seule exception : le shell peut faire
+`import()` des routes exposées (`mfe-*/Routes`, `mfe-*/AdminRoutes`). `tsconfig.base.json` sert uniquement à Nx
+pour relier ces noms aux projets ; une nouvelle route exposée doit être ajoutée dans les deux fichiers.
 
-- Singletons déclarés dans `module-federation.shared.ts` (Angular, RxJS, `@koba/shared-*`).
-- `libs/shared-auth/src/lib/auth/shared-runtime.ts` ancre `@angular/core/rxjs-interop` dans le scope partagé du
-  shell : sans cela chaque remote embarque sa propre copie et `toObservable()` lève `NG0203`.
-- Tailwind génère un seul CSS, celui du shell ; son `styles.css` déclare `@source` vers les remotes et les libs.
-- Les URLs de prod des remotes valent `http://localhost:4201/4202` par défaut (`webpack.prod.config.ts`) ;
-  à surcharger pour le déploiement (semaine 3).
+## JWT par bus d'événements (Mitt)
 
-## Hors périmètre de la semaine 1
+Seul le shell parle à Keycloak. Le refresh token ne quitte jamais le shell.
 
-Bus d'événements inter-MFE (rafraîchissement du solde après un dépôt), composant de repli si un remote est
-indisponible, tests e2e, CI/CD et conteneurisation finale : semaines 2 et 3.
+| Événement              | Sens           | Quand                                          |
+| ---------------------- | -------------- | ---------------------------------------------- |
+| `auth:login`           | shell → MFE    | connexion, ou réponse à `session-request`      |
+| `auth:token-refreshed` | shell → MFE    | nouveau jeton ou profil                        |
+| `auth:logout`          | shell → MFE    | déconnexion, session expirée, autre onglet     |
+| `auth:session-request` | MFE → shell    | remote chargé après le login (Mitt ne rejoue pas) |
+| `auth:token-request`   | MFE → shell    | jeton bientôt expiré ou 401                    |
+| `auth:unauthorized`    | MFE → shell    | 401 même avec un jeton neuf                    |
+
+Chaque remote fournit à la racine de ses routes son `SessionStore`, son `HttpClient` et ses services
+(`remote-entry/remote.providers.ts`). Un nouveau service HTTP d'un remote doit y être ajouté, sinon il utilise
+le `HttpClient` du shell.
+
+## Module Federation
+
+- Chaque app a son `webpack.config.js`. Sont partagés en singleton : Angular, RxJS, `@koba/shared-*`.
+- Le shell ne compile aucun fichier des remotes (types déclarés dans `src/remotes.d.ts`).
+- Chaque remote livre son CSS (`remote.css`), limité à son sous-arbre et chargé depuis sa propre origine.
+- URLs des remotes, figées à la build du shell : `REMOTE_WALLET_URL`, `REMOTE_TRANSACTIONS_URL`.
+- Un remote lancé seul sert à travailler la mise en page : la session n'existe qu'à travers le shell.
+
+## Docker
+
+Un `Dockerfile` par app, contexte = dossier de l'app, après `npm run build` :
+
+```yaml
+services:
+  koba-shell:
+    build: ./frontend/apps/koba-shell
+    ports: ['4200:8080']
+  koba-mfe-wallet:
+    build: ./frontend/apps/mfe-wallet
+    ports: ['4201:8080']
+  koba-mfe-transactions:
+    build: ./frontend/apps/mfe-transactions
+    ports: ['4202:8080']
+```

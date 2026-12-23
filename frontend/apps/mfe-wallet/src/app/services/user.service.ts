@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 
 import { API_ENDPOINTS, CreateUserPayload, UpdateUserPayload, User } from '@koba/shared-auth';
 
-/** Lecture ponctuelle d'un utilisateur et opérations d'écriture. Les listes passent par `httpResource` dans les pages. */
+/** Fetches a single user for read and write operations. Lists pass through `httpResource` in the pages. */
 @Injectable({ providedIn: 'root' })
 export class UserService {
   private readonly http = inject(HttpClient);

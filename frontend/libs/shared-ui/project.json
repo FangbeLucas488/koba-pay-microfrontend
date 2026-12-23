@@ -1,20 +1,31 @@
 {
-  "name": "shared-ui",
+  "name": "@koba/shared-ui",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "sourceRoot": "libs/shared-ui/src",
-  "prefix": "app",
   "projectType": "library",
-  "tags": ["scope:shared"],
+  "sourceRoot": "libs/shared-ui/src",
+  "tags": [
+    "type:lib",
+    "scope:shared"
+  ],
+  "implicitDependencies": [
+    "@koba/shared-auth"
+  ],
   "targets": {
     "test": {
-      "executor": "@nx/vitest:test",
-      "outputs": ["{options.reportsDirectory}"],
+      "command": "node node_modules/vitest/vitest.mjs run -c vitest.libs.config.mts shared-ui/src",
       "options": {
-        "reportsDirectory": "coverage/libs/shared-ui"
+        "cwd": "apps/koba-shell"
       }
     },
     "lint": {
-      "executor": "@nx/eslint:lint"
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node apps/koba-shell/node_modules/eslint/bin/eslint.js -c apps/koba-shell/eslint.libs.config.mjs libs/shared-ui/src",
+          "eslint -c eslint.config.mjs libs/shared-ui/src"
+        ],
+        "parallel": false
+      }
     }
   }
 }

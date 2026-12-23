@@ -59,7 +59,7 @@ export class AdminWallets {
     return page ? `${page.totalElements.toLocaleString('fr-FR')} portefeuilles.` : '';
   });
 
-  /** userId -> nom complet, alimenté à chaque changement de page. */
+  /** userId -> full name, refreshed whenever the page changes. */
   protected readonly ownerNames = signal<Record<number, string>>({});
 
   constructor() {
@@ -89,7 +89,7 @@ export class AdminWallets {
           const user = await firstValueFrom(this.userService.getById(id));
           return [id, `${user.firstName} ${user.lastName}`.trim()];
         } catch {
-          return null; // on garde le fallback "Utilisateur #id"
+          return null; // Keep the "User #id" fallback.
         }
       }),
     );

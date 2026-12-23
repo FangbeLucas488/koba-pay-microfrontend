@@ -7,7 +7,7 @@ import {
   withComponentInputBinding,
   withInMemoryScrolling,
 } from '@angular/router';
-import { provideKobaAuth } from '@koba/shared-auth';
+import { provideKobaAuth } from './session/provide-koba-auth';
 
 import { appRoutes } from './app.routes';
 import { AppTitleStrategy } from './routing/app-title-strategy';

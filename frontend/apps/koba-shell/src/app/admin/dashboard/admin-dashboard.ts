@@ -3,15 +3,8 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import {
-  API_ENDPOINTS,
-  AuthService,
-  PageResponse,
-  Transaction,
-  User,
-  Wallet,
-  readResourceValue,
-} from '@koba/shared-auth';
+import { API_ENDPOINTS, PageResponse, Transaction, User, Wallet, readResourceValue } from '@koba/shared-auth';
+import { AuthService } from '../../session/auth.service';
 import {
   Avatar,
   Badge,
@@ -97,7 +90,7 @@ export class AdminDashboard {
     this.transactionsResource.reload();
   }
 
-  /** Même forme que l'ancien payload du dashboard, reconstruit côté front. */
+  /** Uses the same shape as the former dashboard payload, reconstructed on the front end. */
   protected readonly overview = computed(() => {
     const users = this.users();
     const wallets = this.wallets();

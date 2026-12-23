@@ -11,7 +11,7 @@ import {
 
 import {
   API_ENDPOINTS,
-  AuthService,
+  SessionStore,
   PageResponse,
   Transaction,
   readResourceValue,
@@ -51,12 +51,12 @@ const PENDING_REFRESH_INTERVAL_MS = 60_000;
   host: { class: 'flex flex-col gap-7' },
 })
 export class MyTransactions {
-  private readonly authService = inject(AuthService);
+  private readonly sessionStore = inject(SessionStore);
 
   protected readonly pageIndex = signal(0);
 
   protected readonly transactionsResource = httpResource<PageResponse<Transaction>>(() => {
-    return this.authService.currentUser()
+    return this.sessionStore.currentUser()
       ? {
           url: API_ENDPOINTS.transactions.me,
           params: { page: this.pageIndex(), size: PAGE_SIZE },

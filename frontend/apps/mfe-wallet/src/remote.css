@@ -1,0 +1,12 @@
+/*
+ * Stylesheet shipped with the remote and loaded by the shell at runtime: only the utility classes used here.
+ * Scoped to the remote's subtree so it can never change the layout of the shell.
+ */
+@reference 'tailwindcss';
+@reference '../node_modules/@koba/shared-ui/src/styles/koba-theme.css';
+
+@source '../node_modules/@koba/shared-ui/src';
+
+[data-mfe='wallet'] {
+  @tailwind utilities;
+}
