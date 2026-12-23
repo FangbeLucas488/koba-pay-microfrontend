@@ -1,6 +1,6 @@
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-import { AuthService } from '@koba/shared-auth';
+import { AuthService } from '../../session/auth.service';
 import { BrandMark, Icon, ResponsiveSidebar, IconName } from '@koba/shared-ui';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 

@@ -255,40 +255,31 @@ services:
     ports:
       - "${GATEWAY_PORT:-8000}:8000"
 
-  # ---------- Angular micro-frontends: one Nginx image per app (see frontend/Dockerfile and frontend/docker/nginx) ----------
-  # Prerequisite: `npm run build` in ./frontend (the images copy frontend/dist/apps/*, nothing is built in Docker).
-  # SHELL_ORIGIN is the only origin the remotes allow through CORS.
+  # ---------- Angular micro-frontends: one independent Nginx image per app (frontend/apps/<app>/Dockerfile) ----------
+  # Prerequisite in ./frontend: `npm install && npm run setup && npm run build` (each image copies its own dist/).
+  # No depends_on between them: the shell must start even when a remote is down.
+  # The browser loads the remotes from http://localhost:4201 and :4202 (URLs baked into the shell build).
   koba-shell:
-    build:
-      context: ./frontend
-      target: shell
+    build: ./frontend/apps/koba-shell
     image: koba-pay-shell:latest
     container_name: koba-pay-shell
     restart: unless-stopped
     ports:
       - "4200:8080"
-    depends_on:
-      mfe-wallet:
-        condition: service_healthy
-      mfe-transactions:
-        condition: service_healthy
 
   mfe-wallet:
-    build:
-      context: ./frontend
-      target: wallet
+    build: ./frontend/apps/mfe-wallet
     image: koba-pay-mfe-wallet:latest
     container_name: koba-pay-mfe-wallet
     restart: unless-stopped
     environment:
+      # The only origin allowed by CORS to load this remote
       SHELL_ORIGIN: ${SHELL_ORIGIN:-http://localhost:4200}
     ports:
       - "4201:8080"
 
   mfe-transactions:
-    build:
-      context: ./frontend
-      target: transactions
+    build: ./frontend/apps/mfe-transactions
     image: koba-pay-mfe-transactions:latest
     container_name: koba-pay-mfe-transactions
     restart: unless-stopped

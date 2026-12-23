@@ -1,29 +1,17 @@
 {
-  "compileOnSave": false,
+  "//": "Lu uniquement par Nx (graphe et frontières). Aucune application ne l'étend.",
   "compilerOptions": {
-    "importHelpers": true,
-    "isolatedModules": true,
-    "experimentalDecorators": true,
-    "lib": ["es2022", "dom"],
-    "module": "preserve",
-    "moduleResolution": "bundler",
-    "noFallthroughCasesInSwitch": true,
-    "noImplicitOverride": true,
-    "noImplicitReturns": true,
-    "noPropertyAccessFromIndexSignature": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "target": "ES2022",
+    "baseUrl": ".",
     "paths": {
-      "@koba/shared-auth": ["./libs/shared-auth/src/index.ts"],
-      "@koba/shared-ui": ["./libs/shared-ui/src/index.ts"],
-      "mfe-transactions/Routes": ["./apps/mfe-transactions/src/app/remote-entry/entry.routes.ts"],
-      "mfe-wallet/Routes": ["./apps/mfe-wallet/src/app/remote-entry/entry.routes.ts"],
-      "mfe-wallet/AdminRoutes": ["./apps/mfe-wallet/src/app/remote-entry/admin.routes.ts"],
-      "mfe-transactions/AdminRoutes": [
-        "./apps/mfe-transactions/src/app/remote-entry/admin.routes.ts"
-      ]
-    },
-    "useDefineForClassFields": false
+      "@koba/shared-auth": ["libs/shared-auth/src/index.ts"],
+      "@koba/shared-ui": ["libs/shared-ui/src/index.ts"],
+      "koba-shell": ["apps/koba-shell/src/main.ts"],
+      "mfe-wallet": ["apps/mfe-wallet/src/main.ts"],
+      "mfe-wallet/Routes": ["apps/mfe-wallet/src/app/remote-entry/entry.routes.ts"],
+      "mfe-wallet/AdminRoutes": ["apps/mfe-wallet/src/app/remote-entry/admin.routes.ts"],
+      "mfe-transactions": ["apps/mfe-transactions/src/main.ts"],
+      "mfe-transactions/Routes": ["apps/mfe-transactions/src/app/remote-entry/entry.routes.ts"],
+      "mfe-transactions/AdminRoutes": ["apps/mfe-transactions/src/app/remote-entry/admin.routes.ts"]
+    }
   }
 }

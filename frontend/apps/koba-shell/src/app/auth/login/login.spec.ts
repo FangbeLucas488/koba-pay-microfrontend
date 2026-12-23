@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthService } from '@koba/shared-auth';
+import { AuthService } from '../../session/auth.service';
 import { extractErrorMessage } from '@koba/shared-auth';
 import { toInternationalPhone } from '@koba/shared-ui';
 import { Login } from './login';

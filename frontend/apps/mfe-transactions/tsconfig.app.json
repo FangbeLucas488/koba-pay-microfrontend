@@ -1,25 +1,20 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "outDir": "../../dist/out-tsc",
+    "outDir": "./dist/out-tsc",
     "types": [],
-    "target": "ES2020"
+    "target": "ES2022"
   },
-  "include": ["src/**/*.ts"],
-  "exclude": [
-    "src/**/*.spec.ts",
-    "src/**/*.test.ts",
-    "vite.config.ts",
-    "vite.config.mts",
-    "vitest.config.ts",
-    "vitest.config.mts",
-    "src/**/*.test.tsx",
-    "src/**/*.spec.tsx",
-    "src/**/*.test.js",
-    "src/**/*.spec.js",
-    "src/**/*.test.jsx",
-    "src/**/*.spec.jsx",
-    "src/test-setup.ts"
+  "files": [
+    "src/main.ts",
+    "src/app/remote-entry/entry.routes.ts",
+    "src/app/remote-entry/admin.routes.ts"
   ],
-  "files": ["src/app/remote-entry/entry.routes.ts"]
+  "include": [
+    "src/**/*.d.ts",
+    "node_modules/@koba/*/src/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules/@koba/*/src/**/*.spec.ts"
+  ]
 }

@@ -191,7 +191,7 @@ export class Operation {
     });
   }
 
-  /** The backend only stores a free-text label: it carries the operator, e.g. "Dépôt Orange Money". */
+  /** The backend only stores a free-text label: it carries the operator, e.g. "Deposit Orange Money". */
   private buildDescription(operatorCode: string): string {
     const operatorLabel =
       MOBILE_MONEY_OPERATORS.find((operator) => operator.code === operatorCode)?.label ?? '';

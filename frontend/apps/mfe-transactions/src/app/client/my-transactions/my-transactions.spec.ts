@@ -2,14 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
-  TestRequest,
 } from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { API_ENDPOINTS, AuthService } from '@koba/shared-auth';
+import { API_ENDPOINTS, SessionStore } from '@koba/shared-auth';
 import { MyTransactions } from './my-transactions';
 
 // ---------------------------------------------------------------------------
@@ -66,7 +65,6 @@ function buildPage(
 
 describe('MyTransactions', () => {
   let fixture: ComponentFixture<MyTransactions>;
-  let component: MyTransactions;
   let httpController: HttpTestingController;
   let currentUser: WritableSignal<{ id: number } | null>;
 
@@ -79,7 +77,6 @@ describe('MyTransactions', () => {
 
   function openPage(): void {
     fixture = TestBed.createComponent(MyTransactions);
-    component = fixture.componentInstance;
     settle();
   }
 
@@ -113,7 +110,7 @@ describe('MyTransactions', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: AuthService, useValue: { currentUser } },
+        { provide: SessionStore, useValue: { currentUser } },
       ],
     });
 

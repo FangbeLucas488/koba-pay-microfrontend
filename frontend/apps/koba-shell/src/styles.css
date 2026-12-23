@@ -1,12 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap');
 
 @import 'tailwindcss';
-@import '../../../libs/shared-ui/src/styles/koba-theme.css';
+@import '../node_modules/@koba/shared-ui/src/styles/koba-theme.css';
 
-/*
- * The shell owns the page stylesheet: Tailwind generates one CSS file, so it must also scan the code of the
- * remotes and of the shared libraries that the shell renders at runtime.
- */
-@source '../../mfe-wallet/src';
-@source '../../mfe-transactions/src';
-@source '../../../libs';
+/* The shell only scans its own code and the UI library: each remote ships its own utilities. */
+@source '../node_modules/@koba/shared-ui/src';

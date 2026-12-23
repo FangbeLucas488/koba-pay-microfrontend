@@ -3,7 +3,7 @@ import { form, FormField, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { AuthService } from '@koba/shared-auth';
+import { AuthService } from '../../session/auth.service';
 import { extractErrorMessage } from '@koba/shared-auth';
 import { toInternationalPhone } from '@koba/shared-ui';
 import { AuthBrandPanel } from '@koba/shared-ui';

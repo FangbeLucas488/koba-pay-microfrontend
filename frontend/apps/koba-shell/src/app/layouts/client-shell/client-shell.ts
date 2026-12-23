@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { IsActiveMatchOptions, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-import { AuthService } from '@koba/shared-auth';
+import { AuthService } from '../../session/auth.service';
 import { BrandMark, Icon, ResponsiveSidebar, IconName } from '@koba/shared-ui';
 
 interface ClientNavigationItem {

@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 
 import {
   API_ENDPOINTS,
-  AuthService,
+  SessionStore,
   PageResponse,
   Transaction,
   readResourceValue,
@@ -27,7 +27,7 @@ import {
   WalletNumberPipe,
 } from '@koba/shared-ui';
 
-/** Number of operations listed in "Transactions récentes". */
+/** Number of operations listed in "Recent transactions". */
 const RECENT_TRANSACTIONS_COUNT = 6;
 /** Operations fetched at once; the monthly totals are computed from them. */
 const TRANSACTIONS_FETCH_SIZE = 100;
@@ -55,10 +55,10 @@ const PENDING_REFRESH_INTERVAL_MS = 60_000;
   host: { class: 'flex flex-col gap-8' },
 })
 export class MyWallet {
-  private readonly authService = inject(AuthService);
+  private readonly sessionStore = inject(SessionStore);
   protected readonly walletStore = inject(ClientWalletStore);
 
-  protected readonly currentUser = this.authService.currentUser;
+  protected readonly currentUser = this.sessionStore.currentUser;
   protected readonly firstName = computed(() => this.currentUser()?.firstName.split(' ')[0] ?? '');
   protected readonly fullName = computed(() => {
     const user = this.currentUser();
