@@ -26,6 +26,8 @@ module.exports = {
     new ModuleFederationPlugin({
       name: 'koba_shell',
       remoteType: 'import',
+      // Download a remote only when one of its routes is visited: a stopped remote never blocks the startup.
+      shareStrategy: 'loaded-first',
       remotes: {
         'mfe-wallet': `${remoteUrl('REMOTE_WALLET_URL', 'http://localhost:4201/')}remoteEntry.mjs`,
         'mfe-transactions': `${remoteUrl('REMOTE_TRANSACTIONS_URL', 'http://localhost:4202/')}remoteEntry.mjs`,

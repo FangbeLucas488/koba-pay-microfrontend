@@ -3,7 +3,15 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { API_ENDPOINTS, PageResponse, Transaction, User, Wallet, readResourceValue } from '@koba/shared-auth';
+import {
+  API_ENDPOINTS,
+  PageResponse,
+  Transaction,
+  User,
+  Wallet,
+  readResourceValue,
+  reloadOnTransactionChange,
+} from '@koba/shared-auth';
 import { AuthService } from '../../session/auth.service';
 import {
   Avatar,
@@ -173,4 +181,8 @@ export class AdminDashboard {
 
   protected readonly typeLabels = TRANSACTION_TYPE_LABELS;
   protected readonly typeTones = TRANSACTION_TYPE_TONES;
+
+  constructor() {
+    reloadOnTransactionChange(this.usersResource, this.walletsResource, this.transactionsResource);
+  }
 }

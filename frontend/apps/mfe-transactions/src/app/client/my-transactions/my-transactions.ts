@@ -15,6 +15,7 @@ import {
   PageResponse,
   Transaction,
   readResourceValue,
+  reloadOnTransactionChange,
 } from '@koba/shared-auth';
 import {
   Badge,
@@ -68,6 +69,7 @@ export class MyTransactions {
   );
 
   constructor() {
+    reloadOnTransactionChange(this.transactionsResource);
     effect((onCleanup) => {
       const hasPendingTransactions = this.transactionsPage()?.content.some(
         (transaction) => transaction.status === 'PENDING',

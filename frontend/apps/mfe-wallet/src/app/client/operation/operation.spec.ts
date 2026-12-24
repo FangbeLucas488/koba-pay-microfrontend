@@ -4,7 +4,12 @@ import { provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CLIENT_QUICK_AMOUNTS, MOBILE_MONEY_OPERATORS, TRANSACTION_FEES } from '@koba/shared-auth';
+import {
+  CLIENT_QUICK_AMOUNTS,
+  MOBILE_MONEY_OPERATORS,
+  TRANSACTION_FEES,
+  TransactionTracker,
+} from '@koba/shared-auth';
 import { ClientWalletStore } from '../../services/client-wallet.store';
 import { ToastService } from '@koba/shared-ui';
 import { WalletService } from '../../services/wallet.service';
@@ -36,9 +41,8 @@ describe('Operation (deposit / withdrawal page)', () => {
 
   // Fakes of the collaborators, controllable from each test.
   let currentWallet: WritableSignal<FakeWallet | null>;
-  let reloadWalletStore: ReturnType<typeof vi.fn>;
   let operateOnWallet: ReturnType<typeof vi.fn>;
-  let waitForOperation: ReturnType<typeof vi.fn>;
+  let trackOperation: ReturnType<typeof vi.fn>;
   let showInfoToast: ReturnType<typeof vi.fn>;
   let navigateTo: ReturnType<typeof vi.spyOn>;
 
@@ -80,9 +84,8 @@ describe('Operation (deposit / withdrawal page)', () => {
       id: WALLET_ID,
       balance: WALLET_BALANCE,
     });
-    reloadWalletStore = vi.fn();
     operateOnWallet = vi.fn().mockReturnValue(of({ id: 11, status: 'PENDING' }));
-    waitForOperation = vi.fn().mockReturnValue(of({ id: 11, status: 'SUCCESS' }));
+    trackOperation = vi.fn().mockReturnValue(of({ id: 11, status: 'SUCCESS' }));
     showInfoToast = vi.fn();
 
     TestBed.configureTestingModule({
@@ -92,12 +95,15 @@ describe('Operation (deposit / withdrawal page)', () => {
           provide: WalletService,
           useValue: {
             operate: operateOnWallet,
-            waitForCompletion: waitForOperation,
           },
         },
         {
           provide: ClientWalletStore,
-          useValue: { wallet: currentWallet, reload: reloadWalletStore },
+          useValue: { wallet: currentWallet },
+        },
+        {
+          provide: TransactionTracker,
+          useValue: { track: trackOperation },
         },
         { provide: ToastService, useValue: { info: showInfoToast } },
       ],
@@ -361,14 +367,13 @@ describe('Operation (deposit / withdrawal page)', () => {
       });
     });
 
-    it('on acceptance: refreshes the wallet, shows a pending toast and goes back to the wallet page', async () => {
+    it('on acceptance: shows a pending toast and goes back to the wallet page', async () => {
       openPage('deposit');
       typeAmount('5000');
 
       submitForm();
       await vi.waitFor(() => expect(navigateTo).toHaveBeenCalledWith(['/wallet']));
 
-      expect(reloadWalletStore).toHaveBeenCalledTimes(1);
       expect(showInfoToast).toHaveBeenCalledWith(
         'Demande prise en compte',
         expect.stringContaining('FCFA'),
@@ -377,20 +382,15 @@ describe('Operation (deposit / withdrawal page)', () => {
       expect(component['isSubmitting']()).toBe(false);
     });
 
-    it('refreshes the wallet after the asynchronous deposit completes', async () => {
-      const completion = new Subject<{ id: number; status: string }>();
-      waitForOperation.mockReturnValue(completion.asObservable());
+    it('hands the accepted deposit to the tracker, which drives the automatic refresh', async () => {
       openPage('deposit');
       typeAmount('5000');
 
       submitForm();
-      await vi.waitFor(() => expect(waitForOperation).toHaveBeenCalledWith(11));
-      expect(reloadWalletStore).not.toHaveBeenCalled();
 
-      completion.next({ id: 11, status: 'SUCCESS' });
-      completion.complete();
-
-      expect(reloadWalletStore).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() =>
+        expect(trackOperation).toHaveBeenCalledWith({ id: 11, status: 'PENDING' }),
+      );
     });
 
     it('uses the operator chosen by the user in the description', async () => {
@@ -511,7 +511,7 @@ describe('Operation (deposit / withdrawal page)', () => {
       // Assert: an error message is displayed, and nothing else happened.
       expect(component['submissionError']()).toEqual(expect.any(String));
       expect(component['isSubmitting']()).toBe(false);
-      expect(reloadWalletStore).not.toHaveBeenCalled();
+      expect(trackOperation).not.toHaveBeenCalled();
       expect(showInfoToast).not.toHaveBeenCalled();
       expect(navigateTo).not.toHaveBeenCalled();
     });

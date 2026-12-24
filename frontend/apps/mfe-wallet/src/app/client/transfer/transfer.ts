@@ -2,9 +2,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, submit, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 
-import { CLIENT_QUICK_AMOUNTS, extractErrorMessage } from '@koba/shared-auth';
+import {
+  CLIENT_QUICK_AMOUNTS,
+  extractErrorMessage,
+  Transaction,
+  TransactionTracker,
+} from '@koba/shared-auth';
 import { ClientWalletStore } from '../../services/client-wallet.store';
 import {
   AmountField,
@@ -55,6 +60,7 @@ export class Transfer {
   private readonly transferService = inject(TransferService);
   protected readonly walletStore = inject(ClientWalletStore);
   private readonly toast = inject(ToastService);
+  private readonly tracker = inject(TransactionTracker);
 
   private readonly transferModel = signal<TransferFormModel>({
     recipientPhoneNumber: '',
@@ -133,7 +139,7 @@ export class Transfer {
             amount: Number(amount),
           }),
         );
-        this.walletStore.reload();
+        this.reportFailure(this.tracker.track(sentTransaction));
         const formattedAmount = new Intl.NumberFormat('fr-FR').format(Number(amount));
         const counterparty = sentTransaction.counterparty;
         const recipientName = counterparty
@@ -149,6 +155,24 @@ export class Transfer {
       } finally {
         this.isSubmitting.set(false);
       }
+    });
+  }
+
+  private reportFailure(result$: Observable<Transaction>): void {
+    result$.subscribe({
+      next: (transaction) => {
+        if (transaction.status !== 'FAILED') return;
+        this.toast.error(
+          'Transfert échoué',
+          transaction.failureReason ?? 'Le mouvement du portefeuille a échoué.',
+        );
+      },
+      error: () => {
+        this.toast.error(
+          'Vérification indisponible',
+          'Le transfert a été accepté, mais son résultat n’a pas pu être vérifié. Consultez votre historique.',
+        );
+      },
     });
   }
 

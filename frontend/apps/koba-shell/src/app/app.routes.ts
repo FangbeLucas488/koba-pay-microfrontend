@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { adminGuard, authGuard, guestGuard, homeRedirectGuard } from '@koba/shared-auth';
 
+import { loadRemoteRoutes } from './routing/load-remote-routes';
 import { remoteOwns } from './routing/remote-matchers';
 
 export const appRoutes: Routes = [
@@ -25,12 +26,18 @@ export const appRoutes: Routes = [
       {
         // /wallet, /operation, /transfer
         matcher: remoteOwns('wallet', 'operation', 'transfer'),
-        loadChildren: () => import('mfe-wallet/Routes').then((m) => m.remoteRoutes),
+        loadChildren: loadRemoteRoutes(
+          () => import('mfe-wallet/Routes').then((m) => m.remoteRoutes),
+          'Portefeuille',
+        ),
       },
       {
         // /transactions
         matcher: remoteOwns('transactions'),
-        loadChildren: () => import('mfe-transactions/Routes').then((m) => m.remoteRoutes),
+        loadChildren: loadRemoteRoutes(
+          () => import('mfe-transactions/Routes').then((m) => m.remoteRoutes),
+          'Historique des transactions',
+        ),
       },
     ],
   },
@@ -49,12 +56,18 @@ export const appRoutes: Routes = [
       {
         // /admin/users, /admin/users/new, /admin/users/:id, /admin/wallets
         matcher: remoteOwns('users', 'wallets'),
-        loadChildren: () => import('mfe-wallet/AdminRoutes').then((m) => m.adminRoutes),
+        loadChildren: loadRemoteRoutes(
+          () => import('mfe-wallet/AdminRoutes').then((m) => m.adminRoutes),
+          'Utilisateurs et portefeuilles',
+        ),
       },
       {
         // /admin/transactions, /admin/transactions/new, /admin/transactions/:id
         matcher: remoteOwns('transactions'),
-        loadChildren: () => import('mfe-transactions/AdminRoutes').then((m) => m.adminRoutes),
+        loadChildren: loadRemoteRoutes(
+          () => import('mfe-transactions/AdminRoutes').then((m) => m.adminRoutes),
+          'Transactions',
+        ),
       },
     ],
   },
