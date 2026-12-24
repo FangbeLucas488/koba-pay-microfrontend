@@ -255,20 +255,25 @@ services:
     ports:
       - "${GATEWAY_PORT:-8000}:8000"
 
-  # ---------- Angular micro-frontends: one independent Nginx image per app (frontend/apps/<app>/Dockerfile) ----------
-  # Prerequisite in ./frontend: `npm install && npm run setup && npm run build` (each image copies its own dist/).
+  # ---------- Angular micro-frontends: build with Nx first, then serve through Nginx ----------
   # No depends_on between them: the shell must start even when a remote is down.
   # The browser loads the remotes from http://localhost:4201 and :4202 (URLs baked into the shell build).
   koba-shell:
-    build: ./frontend/apps/koba-shell
+    build:
+      context: ./frontend
+      dockerfile: apps/koba-shell/Dockerfile
     image: koba-pay-shell:latest
     container_name: koba-pay-shell
     restart: unless-stopped
+    environment:
+      API_URL: ${API_URL:-http://localhost:8000/api/v1}
     ports:
       - "4200:8080"
 
   mfe-wallet:
-    build: ./frontend/apps/mfe-wallet
+    build:
+      context: ./frontend
+      dockerfile: apps/mfe-wallet/Dockerfile
     image: koba-pay-mfe-wallet:latest
     container_name: koba-pay-mfe-wallet
     restart: unless-stopped
@@ -279,7 +284,9 @@ services:
       - "4201:8080"
 
   mfe-transactions:
-    build: ./frontend/apps/mfe-transactions
+    build:
+      context: ./frontend
+      dockerfile: apps/mfe-transactions/Dockerfile
     image: koba-pay-mfe-transactions:latest
     container_name: koba-pay-mfe-transactions
     restart: unless-stopped

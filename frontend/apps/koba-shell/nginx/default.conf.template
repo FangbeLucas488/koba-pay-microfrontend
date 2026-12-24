@@ -21,6 +21,14 @@ server {
         return 200 "ok\n";
     }
 
+    # Runtime configuration generated from the API_URL environment variable.
+    location = /config.json {
+        include /etc/nginx/security-headers.conf;
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        return 200 '{"apiUrl":"${API_URL}"}';
+    }
+
     # Entry points and runtime config: always revalidated so a new release or a new config.json is picked up at once.
     location ~* ^/(index\.html|config\.json)$ {
         include /etc/nginx/security-headers.conf;
