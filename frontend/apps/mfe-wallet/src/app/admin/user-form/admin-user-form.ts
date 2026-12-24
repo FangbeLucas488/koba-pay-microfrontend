@@ -25,6 +25,7 @@ import {
   Wallet,
   extractErrorMessage,
   readResourceValue,
+  reloadOnTransactionChange,
 } from '@koba/shared-auth';
 import { UserService } from '../../services/user.service';
 import {
@@ -176,6 +177,7 @@ export class AdminUserForm {
   protected readonly showsError = showsError;
 
   constructor() {
+    reloadOnTransactionChange(this.walletResource, this.transactionsResource);
     // Fill the form once the user to edit has been loaded.
     effect(() => {
       const user = this.user();

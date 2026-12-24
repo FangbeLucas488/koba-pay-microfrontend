@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { TransactionTracker } from '@koba/shared-auth';
 import { ClientWalletStore } from '../../services/client-wallet.store';
 import { ToastService } from '@koba/shared-ui';
 import { TransferService } from '../../services/transfer.service';
@@ -18,7 +19,7 @@ describe('Transfer (send money page)', () => {
   let component: Transfer;
 
   let currentWallet: WritableSignal<{ id: number; balance: number } | null>;
-  let reloadWalletStore: ReturnType<typeof vi.fn>;
+  let trackTransfer: ReturnType<typeof vi.fn>;
   let sendTransfer: ReturnType<typeof vi.fn>;
   let showInfoToast: ReturnType<typeof vi.fn>;
   let navigateTo: ReturnType<typeof vi.spyOn>;
@@ -47,7 +48,7 @@ describe('Transfer (send money page)', () => {
 
   beforeEach(() => {
     currentWallet = signal({ id: 42, balance: WALLET_BALANCE });
-    reloadWalletStore = vi.fn();
+    trackTransfer = vi.fn().mockReturnValue(of());
     sendTransfer = vi.fn().mockReturnValue(
       of({
         id: 1,
@@ -62,7 +63,11 @@ describe('Transfer (send money page)', () => {
         { provide: TransferService, useValue: { send: sendTransfer } },
         {
           provide: ClientWalletStore,
-          useValue: { wallet: currentWallet, reload: reloadWalletStore },
+          useValue: { wallet: currentWallet },
+        },
+        {
+          provide: TransactionTracker,
+          useValue: { track: trackTransfer },
         },
         { provide: ToastService, useValue: { info: showInfoToast } },
       ],
@@ -156,14 +161,14 @@ describe('Transfer (send money page)', () => {
       });
     });
 
-    it('on acceptance: refreshes the wallet, shows a pending toast and opens the history', async () => {
+    it('on acceptance: tracks the transfer, shows a pending toast and opens the history', async () => {
       openPage();
       fillForm(VALID_PHONE, '5000');
 
       submitForm();
       await vi.waitFor(() => expect(navigateTo).toHaveBeenCalledWith(['/transactions']));
 
-      expect(reloadWalletStore).toHaveBeenCalledTimes(1);
+      expect(trackTransfer).toHaveBeenCalledTimes(1);
       expect(showInfoToast).toHaveBeenCalledWith(
         'Demande de transfert prise en compte',
         expect.stringContaining('Moussa Traoré'),

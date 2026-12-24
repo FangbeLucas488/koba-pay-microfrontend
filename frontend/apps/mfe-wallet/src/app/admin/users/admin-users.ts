@@ -21,6 +21,7 @@ import {
   Wallet,
   extractErrorMessage,
   readResourceValue,
+  reloadOnTransactionChange,
 } from '@koba/shared-auth';
 import { UserService } from '../../services/user.service';
 import {
@@ -128,6 +129,7 @@ export class AdminUsers {
   protected readonly formatPhone = formatInternationalPhone;
 
   constructor() {
+    reloadOnTransactionChange(this.walletsResource);
     // A new search always restarts from the first page.
     effect(() => {
       this.debouncedSearchText();

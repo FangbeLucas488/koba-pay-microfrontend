@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { form, FormField, required, submit, validate } from '@angular/forms/signals';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 
 import {
   AmountField,
@@ -22,6 +22,8 @@ import {
   TRANSACTION_FEES,
   TransactionType,
   extractErrorMessage,
+  Transaction,
+  TransactionTracker,
 } from '@koba/shared-auth';
 import { ClientWalletStore } from '../../services/client-wallet.store';
 import { WalletService } from '../../services/wallet.service';
@@ -90,6 +92,7 @@ export class Operation {
   private readonly walletService = inject(WalletService);
   protected readonly walletStore = inject(ClientWalletStore);
   private readonly toast = inject(ToastService);
+  private readonly tracker = inject(TransactionTracker);
 
   /** Bound from the `?mode=` query parameter (see `withComponentInputBinding`). */
   readonly mode = input<string | undefined>();
@@ -176,7 +179,8 @@ export class Operation {
             description: this.buildDescription(operatorCode),
           }),
         );
-        this.refreshWalletWhenComplete(transaction.id, operationType);
+        // Balances and histories refresh themselves through the transaction bus.
+        this.reportFailure(this.tracker.track(transaction), operationType);
         const formattedAmount = new Intl.NumberFormat('fr-FR').format(Number(amount));
         this.toast.info(
           'Demande prise en compte',
@@ -199,16 +203,14 @@ export class Operation {
     return `${operationLabel} ${operatorLabel}`.trim();
   }
 
-  private refreshWalletWhenComplete(transactionId: number, operationType: TransactionType): void {
-    this.walletService.waitForCompletion(transactionId).subscribe({
+  private reportFailure(result$: Observable<Transaction>, operationType: TransactionType): void {
+    result$.subscribe({
       next: (transaction) => {
-        this.walletStore.reload();
-        if (transaction.status === 'FAILED') {
-          this.toast.error(
-            `${operationType === 'DEPOSIT' ? 'Dépôt' : 'Retrait'} échoué`,
-            transaction.failureReason ?? 'Le mouvement du portefeuille a échoué.',
-          );
-        }
+        if (transaction.status !== 'FAILED') return;
+        this.toast.error(
+          `${operationType === 'DEPOSIT' ? 'Dépôt' : 'Retrait'} échoué`,
+          transaction.failureReason ?? 'Le mouvement du portefeuille a échoué.',
+        );
       },
       error: () => {
         this.toast.error(

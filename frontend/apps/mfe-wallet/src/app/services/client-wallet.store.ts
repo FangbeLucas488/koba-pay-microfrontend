@@ -1,7 +1,13 @@
 import { httpResource } from '@angular/common/http';
 import { computed, inject, Injectable } from '@angular/core';
 
-import { API_ENDPOINTS, SessionStore, Wallet, readResourceValue } from '@koba/shared-auth';
+import {
+  API_ENDPOINTS,
+  SessionStore,
+  Wallet,
+  readResourceValue,
+  reloadOnTransactionChange,
+} from '@koba/shared-auth';
 
 /** Wallet of the signed-in client, shared by the wallet page and the deposit/withdrawal page. */
 @Injectable({ providedIn: 'root' })
@@ -14,6 +20,10 @@ export class ClientWalletStore {
   });
 
   readonly wallet = computed(() => readResourceValue(this.walletResource));
+
+  constructor() {
+    reloadOnTransactionChange(this.walletResource);
+  }
 
   reload(): void {
     this.walletResource.reload();

@@ -23,6 +23,8 @@ import {
   Wallet,
   extractErrorMessage,
   readResourceValue,
+  reloadOnTransactionChange,
+  TransactionTracker,
 } from '@koba/shared-auth';
 import {
   AmountField,
@@ -84,6 +86,7 @@ const TYPE_OPTIONS: readonly SegmentedOption<TransactionType>[] = [
 export class AdminTransactionForm {
   private readonly router = inject(Router);
   private readonly transactionService = inject(TransactionService);
+  private readonly tracker = inject(TransactionTracker);
 
   /** Route parameter `:id`. Absent on the creation route. */
   readonly id = input<string | undefined>();
@@ -188,6 +191,7 @@ export class AdminTransactionForm {
   protected readonly isSubmitting = signal(false);
 
   constructor() {
+    reloadOnTransactionChange(this.walletsResource, this.transactionResource);
     // Creation: select the first wallet once the list is loaded.
     effect(() => {
       const firstWallet = this.wallets()[0];
@@ -227,13 +231,14 @@ export class AdminTransactionForm {
       this.submissionError.set(null);
       this.isSubmitting.set(true);
       try {
-        await firstValueFrom(
+        const created = await firstValueFrom(
           this.transactionService.create({
             walletId: Number(this.transactionModel().walletId),
             type: this.transactionType(),
             amount: this.amountValue(),
           }),
         );
+        this.tracker.track(created);
         await this.router.navigate(['/admin/transactions']);
       } catch (error) {
         this.submissionError.set(

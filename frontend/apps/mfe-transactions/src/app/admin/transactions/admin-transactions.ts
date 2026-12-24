@@ -20,6 +20,8 @@ import {
   TransactionType,
   extractErrorMessage,
   readResourceValue,
+  reloadOnTransactionChange,
+  transactionBus,
 } from '@koba/shared-auth';
 import { TransactionService } from '../../services/transaction.service';
 import {
@@ -134,6 +136,7 @@ export class AdminTransactions {
   protected readonly typeTones = TRANSACTION_TYPE_TONES;
 
   constructor() {
+    reloadOnTransactionChange(this.transactionsResource);
     // A new search always restarts from the first page.
     effect(() => {
       this.debouncedSearchText();
@@ -173,7 +176,7 @@ export class AdminTransactions {
     this.isDeleting.set(true);
     try {
       await firstValueFrom(this.transactionService.delete(transaction.id));
-      this.transactionsResource.reload();
+      transactionBus.emit('transaction:deleted', { transactionId: transaction.id });
     } catch (error) {
       this.deletionError.set(
         extractErrorMessage(error, 'La suppression de la transaction a échoué.'),

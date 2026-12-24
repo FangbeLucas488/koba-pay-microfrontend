@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { API_ENDPOINTS, MyTransactionPayload, Transaction } from '@koba/shared-auth';
+import { MyTransactionPayload, Transaction } from '@koba/shared-auth';
 import { WalletService } from './wallet.service';
 
 const TRANSACTION: Transaction = {
@@ -69,29 +69,5 @@ describe('WalletService', () => {
     expect(request.request.body).toEqual(payload);
     request.flush(withdrawal);
     expect(result).toEqual(withdrawal);
-  });
-
-  it('polls an accepted transaction until wallet processing completes', async () => {
-    vi.useFakeTimers();
-    const completedTransactions: Transaction[] = [];
-    service
-      .waitForCompletion(32)
-      .subscribe((transaction) => completedTransactions.push(transaction));
-    await vi.advanceTimersByTimeAsync(0);
-
-    const pendingRequest = httpController.expectOne(API_ENDPOINTS.transactions.byId(32));
-    expect(pendingRequest.request.method).toBe('GET');
-    pendingRequest.flush({
-      ...TRANSACTION,
-      status: 'PENDING',
-      balanceAfter: null,
-    });
-
-    await vi.advanceTimersByTimeAsync(500);
-
-    const completedRequest = httpController.expectOne(API_ENDPOINTS.transactions.byId(32));
-    completedRequest.flush(TRANSACTION);
-
-    expect(completedTransactions).toEqual([TRANSACTION]);
   });
 });

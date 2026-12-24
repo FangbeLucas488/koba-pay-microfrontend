@@ -13,7 +13,11 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { Transaction, extractErrorMessage } from '@koba/shared-auth';
+import {
+  Transaction,
+  extractErrorMessage,
+  TransactionTracker,
+} from '@koba/shared-auth';
 import { FcfaPipe, Icon, ToastService } from '@koba/shared-ui';
 import { TransferReversalService } from '../../services/transfer-reversal.service';
 
@@ -33,12 +37,13 @@ const GENERIC_ERROR = 'L’annulation a échoué. Réessayez.';
 export class ReverseTransferDialog {
   private readonly transferReversalService = inject(TransferReversalService);
   private readonly toast = inject(ToastService);
+  private readonly tracker = inject(TransactionTracker);
 
   /** Sender-side transaction to reverse. `null` keeps the dialog closed. */
   readonly transaction = input<Transaction | null>(null);
   /** Emitted when the admin dismisses the dialog or after a successful reversal. */
   readonly closed = output<void>();
-  /** Emitted after a reversal is accepted so the parent can reload its list. */
+  /** Emitted after a reversal is accepted. */
   readonly reversed = output<void>();
 
   private readonly dialogElement = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
@@ -81,13 +86,16 @@ export class ReverseTransferDialog {
     this.submissionError.set(null);
     this.isSubmitting.set(true);
     try {
-      await firstValueFrom(this.transferReversalService.reverse(transaction.transferReference));
+      const refund = await firstValueFrom(
+        this.transferReversalService.reverse(transaction.transferReference),
+      );
+      this.tracker.track(refund);
+      this.reversed.emit();
       const formattedAmount = new Intl.NumberFormat('fr-FR').format(transaction.amount);
       this.toast.info(
         'Annulation prise en compte',
         `${formattedAmount} FCFA : traitement en cours.`,
       );
-      this.reversed.emit();
       this.closed.emit();
     } catch (error) {
       this.submissionError.set(this.toErrorMessage(error));

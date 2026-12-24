@@ -85,7 +85,7 @@
   <section id="history" class="card flex flex-col">
     <div class="flex flex-wrap items-center justify-between gap-3 px-6 pt-6 pb-4">
       <h2 class="text-section">Transactions récentes</h2>
-      <a href="/transactions" class="inline-flex min-h-touch items-center text-[15px] font-semibold"
+      <a routerLink="/transactions" class="inline-flex min-h-touch items-center text-[15px] font-semibold"
         >Tout voir</a
       >
     </div>
@@ -98,7 +98,7 @@
           (retry)="transactionsResource.reload()"
         />
       </div>
-    } @else if (transactionsResource.isLoading()) {
+    } @else if (transactionsResource.isLoading() && recentTransactions().length === 0) {
       <app-status-message kind="loading" message="Chargement des transactions…" />
     } @else if (recentTransactions().length === 0) {
       <app-status-message kind="empty" message="Aucune transaction pour le moment." />

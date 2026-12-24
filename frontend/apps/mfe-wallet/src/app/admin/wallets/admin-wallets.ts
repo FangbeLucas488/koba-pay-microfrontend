@@ -12,7 +12,13 @@ import {
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { API_ENDPOINTS, Wallet, WalletPage, readResourceValue } from '@koba/shared-auth';
+import {
+  API_ENDPOINTS,
+  Wallet,
+  WalletPage,
+  readResourceValue,
+  reloadOnTransactionChange,
+} from '@koba/shared-auth';
 import { UserService } from '../../services/user.service';
 import {
   Avatar,
@@ -63,6 +69,7 @@ export class AdminWallets {
   protected readonly ownerNames = signal<Record<number, string>>({});
 
   constructor() {
+    reloadOnTransactionChange(this.walletsResource);
     effect(() => {
       const page = this.walletsPage();
       if (!page) return;

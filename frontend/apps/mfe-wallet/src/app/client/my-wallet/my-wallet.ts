@@ -9,6 +9,7 @@ import {
   PageResponse,
   Transaction,
   readResourceValue,
+  reloadOnTransactionChange,
 } from '@koba/shared-auth';
 import { ClientWalletStore } from '../../services/client-wallet.store';
 import {
@@ -96,6 +97,7 @@ export class MyWallet {
   protected readonly typeLabels = CLIENT_TRANSACTION_LABELS;
 
   constructor() {
+    reloadOnTransactionChange(this.transactionsResource);
     // Reloads transactions every 60s while any are PENDING
     // so PENDING → SUCCESS is visible without manual refresh.
     effect((onCleanup) => {
