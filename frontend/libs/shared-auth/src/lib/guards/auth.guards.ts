@@ -13,14 +13,14 @@ export const authGuard: CanActivateFn = () => {
     .pipe(map((isValid) => (isValid ? true : router.createUrlTree(['/login']))));
 };
 
-/** Only administrators can enter. Signed-in clients are sent back to their wallet. */
+/** Only administrators can enter. Signed-in clients are sent back to their home. */
 export const adminGuard: CanActivateFn = () => {
   const session = inject(SESSION_GATE);
   const router = inject(Router);
   return session.validateSession().pipe(
     map((isValid) => {
       if (!isValid) return router.createUrlTree(['/login']);
-      return session.isAdmin() ? true : router.createUrlTree(['/wallet']);
+      return session.isAdmin() ? true : router.createUrlTree([session.homeRoute()]);
     }),
   );
 };

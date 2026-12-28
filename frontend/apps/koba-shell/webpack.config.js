@@ -13,9 +13,6 @@ const shared = Object.fromEntries(
   }),
 );
 
-/** URL of a remote as seen by the BROWSER, read at build time. */
-const remoteUrl = (variable, fallback) => `${(process.env[variable] ?? fallback).replace(/\/+$/, '')}/`;
-
 module.exports = {
   output: { publicPath: '/', uniqueName: 'koba_shell', scriptType: 'module', environment: { dynamicImport: true, module: true, asyncFunction: true } },
   experiments: { outputModule: true },
@@ -26,12 +23,8 @@ module.exports = {
     new ModuleFederationPlugin({
       name: 'koba_shell',
       remoteType: 'import',
-      // Download a remote only when one of its routes is visited: a stopped remote never blocks the startup.
+      // Runtime config registers remotes; routes download them only when visited.
       shareStrategy: 'loaded-first',
-      remotes: {
-        'mfe-wallet': `${remoteUrl('REMOTE_WALLET_URL', 'http://localhost:4201/')}remoteEntry.mjs`,
-        'mfe-transactions': `${remoteUrl('REMOTE_TRANSACTIONS_URL', 'http://localhost:4202/')}remoteEntry.mjs`,
-      },
       shared,
       dts: false,
     }),

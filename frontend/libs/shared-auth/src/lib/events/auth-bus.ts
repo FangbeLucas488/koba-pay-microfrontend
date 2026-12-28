@@ -24,6 +24,8 @@ export type AuthEvents = {
   'auth:token-request': { staleToken: string; reply: (accessToken$: Observable<string>) => void };
   /** Micro front-end -> shell: the API refused even the renewed token. */
   'auth:unauthorized': undefined;
+  /** Micro front-end -> shell: the API answered 403, the user is not allowed. */
+  'auth:forbidden': undefined;
 };
 
 type AuthWindow = Window & { kobaAuthBus?: Emitter<AuthEvents> };

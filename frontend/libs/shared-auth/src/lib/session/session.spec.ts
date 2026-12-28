@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { vi } from 'vitest';
 
 import { AppConfigService } from '../config/app-config.service';
 import { authBus } from '../events/auth-bus';
@@ -59,5 +60,20 @@ describe('micro front-end session over the event bus', () => {
     expect(http.expectOne('http://api/things').request.headers.get('Authorization')).toBe(
       'Bearer jwt-2',
     );
+  });
+
+  it('reports a 403 to the shell without requesting a token renewal', () => {
+    const tokenRequest = vi.fn();
+    const forbidden = vi.fn();
+    authBus.on('auth:forbidden', forbidden);
+    authBus.on('auth:token-request', tokenRequest);
+    TestBed.inject(SessionStore);
+    authBus.emit('auth:login', snapshot);
+    const http = get();
+
+    http.expectOne('http://api/things').flush(null, { status: 403, statusText: 'Forbidden' });
+
+    expect(tokenRequest).not.toHaveBeenCalled();
+    expect(forbidden).toHaveBeenCalledOnce();
   });
 });

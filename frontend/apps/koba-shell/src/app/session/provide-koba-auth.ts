@@ -5,8 +5,9 @@ import {
   makeEnvironmentProviders,
   provideAppInitializer,
 } from '@angular/core';
+import { registerRemotes } from '@module-federation/enhanced/runtime';
 
-import { AppConfigService, baseUrlInterceptor, SESSION_GATE } from '@koba/shared-auth';
+import { AppConfigService, baseUrlInterceptor, RemoteAppConfig, SESSION_GATE } from '@koba/shared-auth';
 import { AuthService } from './auth.service';
 import { authInterceptor } from './auth.interceptor';
 
@@ -23,7 +24,15 @@ export function provideKobaAuth(): EnvironmentProviders {
     provideAppInitializer(async () => {
       const config = inject(AppConfigService);
       const authService = inject(AuthService);
-      await config.load();
+      await config.load({ requireRemotes: true });
+      registerRemotes(
+        config.remotes.map((remote: RemoteAppConfig) => ({
+          name: remote.entryGlobalName,
+          alias: remote.name,
+          entry: remote.entry,
+          type: 'module',
+        })),
+      );
       // Not awaited: renewing an expired token must never delay the first screen.
       authService.initialize();
     }),

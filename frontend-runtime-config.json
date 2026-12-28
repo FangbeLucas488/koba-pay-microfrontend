@@ -1,0 +1,53 @@
+{
+  "apiUrl": "http://localhost:8000/api/v1",
+  "remotes": [
+    {
+      "name": "mfe-wallet",
+      "entryGlobalName": "mfe_wallet",
+      "entry": "http://localhost:4201/remoteEntry.mjs",
+      "label": "Portefeuille",
+      "client": {
+        "exposedModule": "./Routes",
+        "paths": ["wallet", "operation", "transfer"],
+        "menuItems": [
+          { "label": "Portefeuille", "path": "wallet" },
+          {
+            "label": "Dépôt",
+            "path": "operation",
+            "queryParams": { "mode": "deposit" }
+          },
+          {
+            "label": "Retrait",
+            "path": "operation",
+            "queryParams": { "mode": "withdrawal" }
+          },
+          { "label": "Transfert", "path": "transfer" }
+        ]
+      },
+      "admin": {
+        "exposedModule": "./AdminRoutes",
+        "paths": ["users", "wallets"],
+        "menuItems": [
+          { "label": "Utilisateurs", "path": "users" },
+          { "label": "Portefeuilles", "path": "wallets" }
+        ]
+      }
+    },
+    {
+      "name": "mfe-transactions",
+      "entryGlobalName": "mfe_transactions",
+      "entry": "http://localhost:4202/remoteEntry.mjs",
+      "label": "Transactions",
+      "client": {
+        "exposedModule": "./Routes",
+        "paths": ["transactions"],
+        "menuItems": [{ "label": "Historique", "path": "transactions" }]
+      },
+      "admin": {
+        "exposedModule": "./AdminRoutes",
+        "paths": ["transactions"],
+        "menuItems": [{ "label": "Transactions", "path": "transactions" }]
+      }
+    }
+  ]
+}

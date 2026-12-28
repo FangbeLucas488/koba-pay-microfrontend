@@ -257,7 +257,7 @@ services:
 
   # ---------- Angular micro-frontends: build with Nx first, then serve through Nginx ----------
   # No depends_on between them: the shell must start even when a remote is down.
-  # The browser loads the remotes from http://localhost:4201 and :4202 (URLs baked into the shell build).
+  # This root-level config is mounted into the shell and lists the browser-visible remote URLs.
   koba-shell:
     build:
       context: ./frontend
@@ -265,8 +265,8 @@ services:
     image: koba-pay-shell:latest
     container_name: koba-pay-shell
     restart: unless-stopped
-    environment:
-      API_URL: ${API_URL:-http://localhost:8000/api/v1}
+    volumes:
+      - ./frontend-runtime-config.json:/usr/share/nginx/html/config.json:ro
     ports:
       - "4200:8080"
 

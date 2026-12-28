@@ -46,7 +46,21 @@ describe('AuthService restored session', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AppConfigService, useValue: { gatewayUrl: 'http://localhost:8000' } },
+        {
+          provide: AppConfigService,
+          useValue: {
+            gatewayUrl: 'http://localhost:8000',
+            remotes: [
+              {
+                name: 'mfe-transactions',
+                client: {
+                  paths: ['transactions'],
+                  menuItems: [{ label: 'History', path: 'transactions' }],
+                },
+              },
+            ],
+          },
+        },
         { provide: Router, useValue: { navigate } },
       ],
     });
@@ -96,6 +110,10 @@ describe('AuthService restored session', () => {
     expect(service.currentUser()).toEqual(USER);
   });
 
+  it('uses the first configured client route as the default landing page', () => {
+    expect(service.homeRoute()).toBe('/transactions');
+  });
+
   it('clears the session and redirects when Keycloak rejects the refresh token', async () => {
     let failed = false;
     service.refreshAccessToken().subscribe({ error: () => (failed = true) });
@@ -121,6 +139,13 @@ describe('AuthService restored session', () => {
       expiresAt: expect.any(Number),
       user: USER,
     });
+  });
+
+  it('shows the access denied page on a 403 from a remote, and keeps the session', () => {
+    authBus.emit('auth:forbidden');
+
+    expect(navigate).toHaveBeenCalledWith(['/forbidden']);
+    expect(service.isAuthenticated()).toBe(true);
   });
 
   it('publishes the logout on the bus', () => {
