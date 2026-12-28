@@ -7,6 +7,7 @@ export * from './lib/pipes/wallet-number.pipe';
 export * from './lib/services/toast.service';
 export * from './lib/ui/amount-field/amount-field';
 export * from './lib/ui/auth-brand-panel/auth-brand-panel';
+export * from './lib/ui/auth-required/auth-required';
 export * from './lib/ui/avatar/avatar';
 export * from './lib/ui/badge/badge';
 export * from './lib/ui/brand-mark/brand-mark';

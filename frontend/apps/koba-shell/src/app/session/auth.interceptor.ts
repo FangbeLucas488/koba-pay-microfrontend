@@ -1,8 +1,8 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
+import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, switchMap, throwError } from 'rxjs';
+import { switchMap } from 'rxjs';
 
-import { API_ENDPOINTS } from '@koba/shared-auth';
+import { API_ENDPOINTS, sendAuthorized } from '@koba/shared-auth';
 import { AuthService } from './auth.service';
 
 // The token endpoint serves both login and refresh, so it must never wait for (or trigger) a refresh itself.
@@ -13,15 +13,12 @@ const PUBLIC_ENDPOINTS: readonly string[] = [
   API_ENDPOINTS.auth.logout,
 ];
 
-function withBearerToken(request: HttpRequest<unknown>, accessToken: string): HttpRequest<unknown> {
-  return request.clone({ setHeaders: { Authorization: `Bearer ${accessToken}` } });
-}
-
 /**
  * Attaches a valid bearer token to every private request.
  * - If the access token expires within the refresh margin, it is renewed first.
  * - If the API still answers 401, the token is renewed once and the request is replayed.
  * - If Keycloak rejects the refresh token or the retry is still unauthorized, the local session is cleared.
+ * - On 403, the "access denied" page is shown and the user stays signed in.
  */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const authService = inject(AuthService);
@@ -30,30 +27,15 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
 
   return authService.getValidAccessToken().pipe(
     switchMap((accessToken) => {
-      const authorizedRequest = accessToken ? withBearerToken(request, accessToken) : request;
-
-      return next(authorizedRequest).pipe(
-        catchError((error: unknown) => {
-          if (!(error instanceof HttpErrorResponse) || error.status !== 401 || !accessToken) {
-            return throwError(() => error);
-          }
-
-          return authService.refreshAccessToken(accessToken).pipe(
-            // The renewal failed: AuthService already handled the session, report the original 401.
-            catchError(() => throwError(() => error)),
-            switchMap((renewedToken) =>
-              next(withBearerToken(request, renewedToken)).pipe(
-                catchError((retryError: unknown) => {
-                  if (retryError instanceof HttpErrorResponse && retryError.status === 401) {
-                    authService.invalidateSession();
-                  }
-                  return throwError(() => retryError);
-                }),
-              ),
-            ),
-          );
-        }),
-      );
+      if (!accessToken) return next(request);
+      return sendAuthorized(request, next, accessToken, {
+        renewToken: (staleToken) => authService.refreshAccessToken(staleToken),
+        onUnauthorized: () => authService.endSession(),
+        // The profile check is handled by the route guards, which redirect to the login page.
+        onForbidden: () => {
+          if (!request.url.endsWith(API_ENDPOINTS.auth.me)) authService.showAccessDenied();
+        },
+      });
     }),
   );
 };

@@ -1,15 +1,12 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
+import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, Observable, of, switchMap, throwError } from 'rxjs';
+import { catchError, Observable, of, switchMap } from 'rxjs';
 
 import { authBus } from '../events/auth-bus';
+import { sendAuthorized } from './authorized-request';
 import { SessionStore } from './session.store';
 
 const TOKEN_REFRESH_MARGIN_MS = 60_000;
-
-function withBearerToken(request: HttpRequest<unknown>, accessToken: string): HttpRequest<unknown> {
-  return request.clone({ setHeaders: { Authorization: `Bearer ${accessToken}` } });
-}
 
 /** Asks the shell for a new token. Returns `null` when nobody answers (remote running standalone). */
 function requestToken(staleToken: string): Observable<string> | null {
@@ -31,29 +28,11 @@ export const sessionInterceptor: HttpInterceptorFn = (request, next) => {
 
   return token$.pipe(
     switchMap((accessToken) =>
-      next(withBearerToken(request, accessToken)).pipe(
-        catchError((error: unknown) => {
-          if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
-            return throwError(() => error);
-          }
-          const renewed$ = requestToken(accessToken);
-          if (!renewed$) return throwError(() => error);
-
-          return renewed$.pipe(
-            catchError(() => throwError(() => error)),
-            switchMap((renewedToken) =>
-              next(withBearerToken(request, renewedToken)).pipe(
-                catchError((retryError: unknown) => {
-                  if (retryError instanceof HttpErrorResponse && retryError.status === 401) {
-                    authBus.emit('auth:unauthorized');
-                  }
-                  return throwError(() => retryError);
-                }),
-              ),
-            ),
-          );
-        }),
-      ),
+      sendAuthorized(request, next, accessToken, {
+        renewToken: requestToken,
+        onUnauthorized: () => authBus.emit('auth:unauthorized'),
+        onForbidden: () => authBus.emit('auth:forbidden'),
+      }),
     ),
   );
 };

@@ -23,7 +23,7 @@ server {
 
     # The federation entry point is NOT hashed: it must be revalidated on every load, otherwise the shell would keep
     # pointing at chunks of an old release.
-    location ~* ^/(remoteEntry\.mjs|mf-manifest\.json|index\.html)$ {
+    location ~* ^/(remoteEntry\.mjs|mf-manifest\.json|index\.html|config\.json)$ {
         include /etc/nginx/security-headers.conf;
         # ES modules must be served as JavaScript (some mime.types do not know ".mjs").
         default_type application/javascript;

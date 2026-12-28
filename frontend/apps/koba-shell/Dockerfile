@@ -1,7 +1,5 @@
 # Serve the prebuilt koba-shell assets. Build context: frontend workspace root.
 FROM nginxinc/nginx-unprivileged:1.27-alpine
-# Gateway URL, read when the container starts (served as /config.json).
-ENV API_URL=http://localhost:8000/api/v1
 COPY apps/koba-shell/nginx/security-headers.conf /etc/nginx/security-headers.conf
 COPY apps/koba-shell/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY apps/koba-shell/dist /usr/share/nginx/html

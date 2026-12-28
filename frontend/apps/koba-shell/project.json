@@ -6,16 +6,7 @@
   ],
   "targets": {
     "build": {
-      "inputs": [
-        "default",
-        "^default",
-        {
-          "env": "REMOTE_WALLET_URL"
-        },
-        {
-          "env": "REMOTE_TRANSACTIONS_URL"
-        }
-      ]
+      "inputs": ["default", "^default"]
     },
     "lint": {
       "executor": "nx:run-commands",

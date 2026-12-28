@@ -2,41 +2,63 @@ name: Frontend CI
 
 on:
   pull_request:
+    paths: ['frontend/**', '.github/workflows/frontend-ci.yml']
+  push:
+    branches: [main]
+    paths: ['frontend/**', '.github/workflows/frontend-ci.yml']
 
 permissions:
   contents: read
+  actions: read # nrwl/nx-set-shas looks for the last successful run
 
 concurrency:
   group: frontend-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NX_DAEMON: 'false'
 
 jobs:
   affected:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # Nx compares the branch with its base: the history is required.
+          fetch-depth: 0 # Nx compares two commits
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            frontend/package-lock.json
-            frontend/apps/*/package-lock.json
+          cache-dependency-path: frontend/**/package-lock.json
 
-      - name: Install Nx
-        run: npm ci
+      # Sets NX_BASE / NX_HEAD: the PR base, or the last successful run on main.
+      - uses: nrwl/nx-set-shas@v4
+        with:
+          main-branch-name: main
 
-      - name: Install application dependencies
-        run: npx nx run-many -t setup
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm run setup
 
-      - name: Lint, test and build the affected projects
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: npx nx affected -t lint test build --base="origin/$BASE_REF" --head=HEAD
+      - name: Lint, test and build what changed
+        run: npx nx affected -t lint test build
+
+      # Only the applications touched by the change (directly or through a library) get a new image.
+      - name: Build the Docker images of the affected applications
+        run: |
+          apps=$(npx nx show projects --affected --json | jq -r '.[] | select(test("^(koba-shell|mfe-)"))')
+          if [ -z "$apps" ]; then
+            echo "No application affected: no image to build."
+            exit 0
+          fi
+          for app in $apps; do
+            image="koba-pay-${app#koba-}"
+            echo "::group::$image"
+            docker build -f "apps/$app/Dockerfile" -t "$image:${GITHUB_SHA}" -t "$image:latest" .
+            echo "::endgroup::"
+          done

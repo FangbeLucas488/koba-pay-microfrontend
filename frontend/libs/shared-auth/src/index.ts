@@ -15,6 +15,7 @@ export * from './lib/utils/http-error.util';
 export * from './lib/utils/resource.util';
 export * from './lib/events/auth-bus';
 export * from './lib/session/provide-remote-session';
+export * from './lib/session/authorized-request';
 export * from './lib/session/session.interceptor';
 export * from './lib/session/session.store';
 export * from './lib/guards/auth.guards';

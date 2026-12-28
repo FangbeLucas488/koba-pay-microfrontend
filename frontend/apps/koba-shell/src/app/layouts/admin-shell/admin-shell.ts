@@ -1,8 +1,9 @@
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { AuthService } from '../../session/auth.service';
+import { AppConfigService, RemoteNavigationItem } from '@koba/shared-auth';
 import { BrandMark, Icon, ResponsiveSidebar, IconName } from '@koba/shared-ui';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 interface AdminNavigationItem {
   label: string;
@@ -12,32 +13,12 @@ interface AdminNavigationItem {
   isExactMatch: boolean;
 }
 
-const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
-  {
-    label: 'Tableau de bord',
-    icon: 'grid',
-    route: '/admin',
-    isExactMatch: true,
-  },
-  {
-    label: 'Utilisateurs',
-    icon: 'users',
-    route: '/admin/users',
-    isExactMatch: false,
-  },
-  {
-    label: 'Portefeuilles',
-    icon: 'wallet-admin',
-    route: '/admin/wallets',
-    isExactMatch: false,
-  },
-  {
-    label: 'Transactions',
-    icon: 'swap',
-    route: '/admin/transactions',
-    isExactMatch: false,
-  },
-];
+function adminIcon(item: RemoteNavigationItem): IconName {
+  if (item.path === 'users') return 'users';
+  if (item.path === 'wallets') return 'wallet-admin';
+  if (item.path === 'transactions') return 'swap';
+  return 'grid';
+}
 
 /** Layout of the back-office: dark green sidebar + routed page. */
 @Component({
@@ -49,7 +30,7 @@ const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     <app-responsive-sidebar label="Navigation administration">
       <app-brand-mark brand variant="admin" />
       <app-brand-mark brand-desktop variant="admin" />
-      @for (item of navigationItems; track item.route) {
+      @for (item of navigationItems(); track item.route) {
         <a
           class="nav-item nav-item-admin"
           ariaCurrentWhenActive="page"
@@ -79,5 +60,19 @@ const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
 })
 export class AdminShell {
   protected readonly authService = inject(AuthService);
-  protected readonly navigationItems = ADMIN_NAVIGATION;
+  private readonly config = inject(AppConfigService);
+  protected readonly navigationItems = computed<AdminNavigationItem[]>(() => [
+    { label: 'Tableau de bord', icon: 'grid', route: '/admin', isExactMatch: true },
+    ...this.config.remotes.flatMap((remote) => {
+      const area = remote.admin;
+      if (!area) return [];
+      const items = area.menuItems ?? [{ label: remote.label, path: area.paths[0] }];
+      return items.map((item) => ({
+        label: item.label,
+        icon: adminIcon(item),
+        route: `/admin/${item.path}`,
+        isExactMatch: false,
+      }));
+    }),
+  ]);
 }

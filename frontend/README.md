@@ -27,7 +27,27 @@ npm run lint && npm test && npm run build
 `koba-shell` affiche un écran de repli sur les routes du remote arrêté ; le reste fonctionne.
 Pour le tester : ne pas lancer `mfe-transactions`, puis ouvrir `/transactions`.
 
-## Docker
+Pour le détail de la connexion, du partage JWT, du refresh et des erreurs `401`/`403`, voir
+[`AUTHENTIFICATION_FRONTEND.md`](../AUTHENTIFICATION_FRONTEND.md) à la racine du dépôt.
+
+## Accès direct aux remotes
+
+Ouverts seuls (ports 4201 et 4202), les micro-frontends affichent « Authentification requise » : ils n'ont pas de
+session. Les écrans s'utilisent depuis `koba-shell`. Le lien « Se connecter » utilise `shellUrl` du `config.json` du
+remote (défaut `http://localhost:4200`).
+
+## Ajouter un micro-frontend
+
+1. Créer l'application avec deux exposés Module Federation : `./Routes` (qui exporte `remoteRoutes`) et/ou
+   `./AdminRoutes` (qui exporte `adminRoutes`), et `provideRemoteSession()` dans les `providers` de la route racine.
+2. Déclarer son service dans `docker-compose.yaml` (port libre, `SHELL_ORIGIN`).
+3. Ajouter son bloc dans `frontend-runtime-config.json` (`name`, `entryGlobalName`, `entry`, `label`, `client`/`admin`).
+4. `docker compose up -d`, puis recharger le shell.
+
+Pour le retirer : supprimer son bloc, recharger. Un bloc mal écrit empêche le shell de démarrer (voir la console).
+Un remote arrêté, lui, affiche seulement l'écran de repli.
+
+## Configuration et Docker
 
 ```bash
 # Depuis frontend/ : compiler avant de construire les images
@@ -38,21 +58,26 @@ docker compose up -d --build   # http://localhost:4200
 ```
 
 Les Dockerfiles ne compilent pas l'application : ils copient les répertoires `apps/*/dist` déjà générés.
-Les variables `REMOTE_WALLET_URL` et `REMOTE_TRANSACTIONS_URL` sont intégrées au shell pendant le build Nx ;
-il faut donc les définir dans l'environnement avant `npm run build` si les URLs par défaut ne conviennent pas.
+Le shell lit `frontend-runtime-config.json` à la racine du dépôt quand il est lancé par Docker Compose. Compose
+monte ce fichier dans le conteneur sous `/config.json`, donc l'URL de l'API et les remotes peuvent changer sans
+reconstruire le shell. `apps/koba-shell/public/config.json` reste la configuration de développement local.
 
 | Variable | Service | Moment | Défaut |
 |---|---|---|---|
-| `API_URL` | koba-shell | démarrage | `http://localhost:8000/api/v1` |
-| `REMOTE_WALLET_URL`, `REMOTE_TRANSACTIONS_URL` | koba-shell | build Nx local | `http://localhost:4201/`, `:4202/` |
 | `SHELL_ORIGIN` | remotes (CORS) | démarrage | `http://localhost:4200` |
+
+Dans `frontend-runtime-config.json`, chaque remote définit son identifiant, l'URL de `remoteEntry.mjs`, les exposés,
+les segments d'URL client/admin et ses liens de navigation. Pour ajouter ou retirer un remote déjà déployé, modifiez
+cette liste et rechargez le shell. Les URLs doivent être accessibles par le navigateur et pointer vers des remotes
+fiables : leur JavaScript s'exécute dans la page du shell. Si le nouveau remote doit lui-même être créé comme un
+conteneur géré par ce Docker Compose, il faut aussi déclarer ce service dans le YAML : Compose ne génère pas
+dynamiquement des services à partir d'un fichier JSON.
 
 ## CI
 
-`.github/workflows/frontend-ci.yml` exécute `nx affected -t lint test build` sur chaque Pull Request.
-GitHub ne lit que le `.github/` de la racine du dépôt : si ce frontend est un sous-dossier, déplacez-y le
-workflow et ajoutez `defaults: { run: { working-directory: frontend } }` au job, en préfixant aussi les
-chemins de `cache-dependency-path`.
+`.github/workflows/frontend-ci.yml` exécute `nx affected -t lint test build` sur chaque Pull Request, puis
+construit uniquement les images Docker des micro-frontends affectés. Les images sont créées sur le runner CI;
+elles ne sont pas publiées dans un registre.
 
 ## Scénario de soutenance
 

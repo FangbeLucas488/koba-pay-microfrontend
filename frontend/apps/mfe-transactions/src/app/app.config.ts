@@ -15,8 +15,8 @@ import { appRoutes } from './app.routes';
 registerLocaleData(localeFr);
 
 /**
- * Used only when the remote runs standalone (layout work). There is no shell to publish a session then:
- * the screens that need a signed-in user are tested through koba-shell.
+ * Used only when the remote runs standalone. There is no shell to publish a session then, so access is
+ * blocked (see `app.routes.ts`): the screens are used and tested through koba-shell.
  */
 export const appConfig: ApplicationConfig = {
   providers: [
