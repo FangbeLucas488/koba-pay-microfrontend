@@ -45,20 +45,156 @@ jobs:
           npm ci
           npm run setup
 
-      - name: Lint, test and build what changed
-        run: npx nx affected -t lint test build
-
-      # Only the applications touched by the change (directly or through a library) get a new image.
-      - name: Build the Docker images of the affected applications
+      - name: Report changed and affected frontend projects
+        id: affected
+        shell: bash
         run: |
-          apps=$(npx nx show projects --affected --json | jq -r '.[] | select(test("^(koba-shell|mfe-)"))')
-          if [ -z "$apps" ]; then
-            echo "No application affected: no image to build."
+          set -euo pipefail
+          : "${NX_BASE:?nx-set-shas did not set NX_BASE}"
+          : "${NX_HEAD:?nx-set-shas did not set NX_HEAD}"
+
+          echo "Nx comparison: $NX_BASE...$NX_HEAD"
+          changed_files="$(git -C .. diff --name-only "$NX_BASE" "$NX_HEAD" -- frontend)"
+          changed_apps="$(printf '%s\n' "$changed_files" | awk -F/ '$1 == "frontend" && $2 == "apps" { print $3 }' | sort -u)"
+          projects="$(npx nx show projects --affected --json)"
+          affected_projects="$(printf '%s' "$projects" | jq -r '.[]')"
+          affected_apps="$(printf '%s' "$projects" | jq -r '.[] | select(test("^(koba-shell|mfe-)"))')"
+          affected_libs="$(printf '%s' "$projects" | jq -r '.[] | select(startswith("@koba/"))')"
+
+          echo ""
+          echo "Application folders containing changed files:"
+          if [[ -n "$changed_apps" ]]; then
+            printf '  - %s\n' "$changed_apps"
+          else
+            echo "  - none"
+          fi
+
+          echo ""
+          echo "Nx affected projects (including dependents):"
+          if [[ -n "$affected_projects" ]]; then
+            printf '  - %s\n' "$affected_projects"
+          else
+            echo "  - none"
+          fi
+
+          echo ""
+          echo "Affected shared libraries:"
+          if [[ -n "$affected_libs" ]]; then
+            printf '  - %s\n' "$affected_libs"
+          else
+            echo "  - none"
+          fi
+
+          echo ""
+          echo "Affected applications to build and package:"
+          if [[ -n "$affected_apps" ]]; then
+            printf '  - %s\n' "$affected_apps"
+          else
+            echo "  - none"
+          fi
+
+          {
+            echo "apps<<EOF"
+            printf '%s\n' "$affected_apps"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Frontend CI: affected projects"
+            echo ""
+            echo "- Nx comparison: \`$NX_BASE...$NX_HEAD\`"
+            echo "- Application folders with changed files:"
+            if [[ -n "$changed_apps" ]]; then
+              printf '  - `%s`\n' "$changed_apps"
+            else
+              echo "  - none"
+            fi
+            echo "- Nx affected projects:"
+            if [[ -n "$affected_projects" ]]; then
+              printf '  - `%s`\n' "$affected_projects"
+            else
+              echo "  - none"
+            fi
+            echo "- Affected shared libraries:"
+            if [[ -n "$affected_libs" ]]; then
+              printf '  - `%s`\n' "$affected_libs"
+            else
+              echo "  - none"
+            fi
+            echo "- Applications selected for production build and Docker image:"
+            if [[ -n "$affected_apps" ]]; then
+              printf '  - `%s`\n' "$affected_apps"
+            else
+              echo "  - none"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Lint and test affected projects
+        run: npx nx affected -t lint test --outputStyle=static --verbose
+
+      - name: Build affected applications and compile their shared libraries
+        shell: bash
+        env:
+          AFFECTED_APPS: ${{ steps.affected.outputs.apps }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${AFFECTED_APPS//$'\n'/}" ]]; then
+            echo "No affected frontend applications; no application build is required."
             exit 0
           fi
-          for app in $apps; do
-            image="koba-pay-${app#koba-}"
-            echo "::group::$image"
-            docker build -f "apps/$app/Dockerfile" -t "$image:${GITHUB_SHA}" -t "$image:latest" .
+
+          while IFS= read -r app; do
+            [[ -z "$app" ]] && continue
+            echo "::group::Production Angular build: $app"
+            echo "Building only affected application: $app"
+            echo "Shared libraries imported by this app are compiled from their TypeScript sources as part of this Angular build."
+            npx nx run "$app:build" --skip-nx-cache --outputStyle=static --verbose
+            echo "Production build succeeded: $app"
             echo "::endgroup::"
-          done
+          done <<< "$AFFECTED_APPS"
+
+      # Only the applications touched by the change (directly or through a library) get a new image.
+      - name: Build and verify Docker images of affected applications
+        shell: bash
+        env:
+          AFFECTED_APPS: ${{ steps.affected.outputs.apps }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${AFFECTED_APPS//$'\n'/}" ]]; then
+            echo "No affected frontend applications; no Docker image is expected."
+            exit 0
+          fi
+
+          {
+            echo ""
+            echo "## Docker images built"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          while IFS= read -r app; do
+            [[ -z "$app" ]] && continue
+            image="koba-pay-${app#koba-}"
+            echo "::group::Docker image: $app -> $image"
+            echo "Building image for affected application: $app"
+            echo "Dockerfile: apps/$app/Dockerfile"
+            docker build --progress=plain \
+              -f "apps/$app/Dockerfile" \
+              -t "$image:${GITHUB_SHA}" \
+              -t "$image:latest" \
+              .
+
+            image_id="$(docker image inspect --format '{{.Id}}' "$image:${GITHUB_SHA}")"
+            image_size="$(docker image inspect --format '{{.Size}}' "$image:${GITHUB_SHA}")"
+            echo "Verified locally created image:"
+            echo "  project: $app"
+            echo "  tag: $image:${GITHUB_SHA}"
+            echo "  image id: $image_id"
+            echo "  size (bytes): $image_size"
+            docker image ls "$image"
+            printf -- '- `%s` → `%s:%s` (ID: `%s`, size: `%s` bytes)\n' \
+              "$app" "$image" "$GITHUB_SHA" "$image_id" "$image_size" >> "$GITHUB_STEP_SUMMARY"
+            echo "::endgroup::"
+          done <<< "$AFFECTED_APPS"
+
+          echo ""
+          echo "All affected application images were built and verified in the local Docker daemon."
+          echo "Images are not pushed to a registry by this workflow."
