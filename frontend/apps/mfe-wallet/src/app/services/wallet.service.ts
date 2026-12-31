@@ -4,12 +4,12 @@ import { Observable } from 'rxjs';
 
 import { API_ENDPOINTS, MyTransactionPayload, Transaction } from '@koba/shared-auth';
 
-/** Client balance operations routed through transaction management. */
+/** Client balance operations routed through transaction management !!!!. */
 @Injectable({ providedIn: 'root' })
 export class WalletService {
   private readonly http = inject(HttpClient);
 
-  /** Performs a deposit or withdrawal on the authenticated user's wallet. */
+  /** Performs a deposit or withdrawal on the authenticated user's wallet !!!!. */
   operate(payload: MyTransactionPayload): Observable<Transaction> {
     return this.http.post<Transaction>(API_ENDPOINTS.transactions.me, payload);
   }
