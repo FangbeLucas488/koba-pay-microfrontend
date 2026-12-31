@@ -20,9 +20,9 @@ env:
 
 jobs:
   # Single job: every step shares the same machine, files and node_modules.
-  # Named "Frontend CI OK" so the existing required check keeps working.
+  # Named "Frontend CI" so the existing required check keeps working.
   ci:
-    name: Frontend CI OK
+    name: Frontend CI
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
