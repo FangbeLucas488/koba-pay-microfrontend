@@ -130,7 +130,7 @@ export class Operation {
 
   protected readonly amountValue = computed(() => Number(this.operationModel().amount) || 0);
   protected readonly feeAmount = computed(() => TRANSACTION_FEES[this.transactionType()]);
-  /** Deposit: amount credited. Withdrawal: amount + fees debited. */
+  /** Deposit: amount credited. Withdrawal: amount + fees debited !!!!!!!. */
   protected readonly debitedTotal = computed(() =>
     this.transactionType() === 'WITHDRAWAL'
       ? this.amountValue() + this.feeAmount()

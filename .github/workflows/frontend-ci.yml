@@ -135,7 +135,7 @@ jobs:
             for lib in $(jq -r '.[]' <<< "$libs"); do
               users="$(jq -r --arg lib "$lib" '[.[] | select(.libs | index($lib)) | .app] | join(", ")' <<< "$plan")"
               if jq -e --arg lib "$lib" 'index($lib)' <<< "$buildable_libs" > /dev/null; then
-                echo "- \`$lib\`: built on its own${users:+, used by $users}"
+                echo "- \`$lib\`: built independently${users:+, used by $users}"
               elif [[ -n "$users" ]]; then
                 echo "- \`$lib\`: no build target, compiled inside $users"
               else
@@ -193,7 +193,7 @@ jobs:
           fi
           echo "Building shared libraries: $list"
           npx nx run-many -t build -p "$list" --skip-nx-cache --outputStyle=static
-          echo "### Shared libraries built: \`$list\`" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "### Shared libraries built independently: \`$list\`" | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
     name: 3. Build ${{ matrix.app }}

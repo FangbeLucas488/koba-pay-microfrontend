@@ -6,6 +6,8 @@
     "setup": "npm ci",
     "start": "ng serve",
     "build": "ng build",
+    "build:shared-auth": "ngc -p ../../libs/shared-auth/tsconfig.lib.json",
+    "build:shared-ui": "ngc -p ../../libs/shared-ui/tsconfig.lib.json",
     "test": "vitest run",
     "lint": "eslint src"
   },
