@@ -19,20 +19,15 @@ env:
   NX_DAEMON: "false"
 
 jobs:
-  detect:
-    name: 1. Detect affected projects
+  # Single job: every step shares the same machine, files and node_modules.
+  # Named "Frontend CI OK" so the existing required check keeps working.
+  ci:
+    name: Frontend CI OK
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: frontend
-    outputs:
-      frontend: ${{ steps.changes.outputs.frontend }}
-      base: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || steps.shas.outputs.base }}
-      head: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || steps.shas.outputs.head }}
-      apps: ${{ steps.report.outputs.apps || '[]' }}
-      plan: ${{ steps.report.outputs.plan || '[]' }}
-      buildable_libs: ${{ steps.report.outputs.buildable_libs || '[]' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -156,128 +151,58 @@ jobs:
           echo "plan=$plan" >> "$GITHUB_OUTPUT"
           echo "buildable_libs=$buildable_libs" >> "$GITHUB_OUTPUT"
 
-  quality:
-    name: 2. Lint, test and shared libraries
-    needs: detect
-    if: needs.detect.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: frontend
-    env:
-      NX_BASE: ${{ needs.detect.outputs.base }}
-      NX_HEAD: ${{ needs.detect.outputs.head }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/**/package-lock.json
-
-      - name: Install dependencies
-        run: |
-          npm ci
-          npm run setup
-
       - name: Lint, test and typecheck affected projects
+        if: steps.changes.outputs.frontend == 'true'
         run: npx nx affected -t lint test typecheck --outputStyle=static
 
       - name: Build shared libraries
+        if: steps.changes.outputs.frontend == 'true' && steps.report.outputs.buildable_libs != '[]'
         env:
-          LIBS: ${{ needs.detect.outputs.buildable_libs }}
+          LIBS: ${{ steps.report.outputs.buildable_libs }}
         run: |
           set -euo pipefail
           list="$(jq -r 'join(",")' <<< "$LIBS")"
-          if [[ -z "$list" ]]; then
-            echo "No shared library to build on its own (see the report of job 1)." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           echo "Building shared libraries: $list"
-          npx nx run-many -t build -p "$list" --skip-nx-cache --outputStyle=static
-          echo "### Shared libraries built independently: \`$list\`" | tee -a "$GITHUB_STEP_SUMMARY"
+          npx nx run-many -t build -p "$list" --outputStyle=static
+          echo "### Shared libraries built: \`$list\`" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  build:
-    name: 3. Build ${{ matrix.app }}
-    needs: [detect, quality]
-    if: needs.detect.outputs.apps != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        app: ${{ fromJSON(needs.detect.outputs.apps) }}
-    defaults:
-      run:
-        working-directory: frontend
-    env:
-      APP: ${{ matrix.app }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Why this micro-frontend is built
+      # No --skip-nx-cache: the runner starts empty, so the only cache hits are
+      # the libraries built in the previous step.
+      - name: Build modified micro-frontends
+        if: steps.changes.outputs.frontend == 'true' && steps.report.outputs.apps != '[]'
         env:
-          PLAN: ${{ needs.detect.outputs.plan }}
-        run: |
-          jq -r --arg app "$APP" '.[] | select(.app == $app)
-            | "Micro-frontend : \(.app)",
-              "Changed        : \(.changed | join(", "))",
-              "Libraries      : \(if (.libs | length) > 0 then .libs | join(", ") else "none" end)"' <<< "$PLAN"
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/**/package-lock.json
-
-      - name: Install dependencies
-        run: |
-          npm ci
-          npm run setup
-
-      - name: Production Angular build
-        run: |
-          echo "Building $APP..."
-          npx nx run "$APP:build" --configuration=production --skip-nx-cache --outputStyle=static --verbose
-          echo "$APP built successfully."
-
-      - name: Build and verify the Docker image
+          APPS: ${{ steps.report.outputs.apps }}
         run: |
           set -euo pipefail
-          image="koba-pay-${APP#koba-}"
-          echo "Creating Docker image $image:$GITHUB_SHA"
-          docker build --progress=plain \
-            -f "apps/$APP/Dockerfile" \
-            -t "$image:$GITHUB_SHA" \
-            -t "$image:latest" \
-            .
-          echo "::group::Docker images created"
-          docker image ls "$image"
-          echo "::endgroup::"
-          id="$(docker image inspect --format '{{.Id}}' "$image:$GITHUB_SHA")"
-          size="$(docker image inspect --format '{{.Size}}' "$image:$GITHUB_SHA" | numfmt --to=iec)"
-          echo "::notice title=Docker image created::$image:$GITHUB_SHA ($size)"
-          {
-            echo "### 🐳 \`$APP\`"
-            echo "- Image: \`$image:$GITHUB_SHA\` and \`$image:latest\`"
-            echo "- ID: \`$id\`"
-            echo "- Size: $size"
-            echo "- Pushed to a registry: no"
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          for app in $(jq -r '.[]' <<< "$APPS"); do
+            echo "::group::Build $app"
+            npx nx run "$app:build" --configuration=production --outputStyle=static --verbose
+            echo "::endgroup::"
+          done
 
-  # Single check to require in branch protection: it always reports a result.
-  ci-ok:
-    name: Frontend CI OK
-    needs: [detect, quality, build]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Fail if a previous job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
-      - run: echo "Frontend CI passed."
+      - name: Build and verify the Docker images
+        if: steps.changes.outputs.frontend == 'true' && steps.report.outputs.apps != '[]'
+        env:
+          APPS: ${{ steps.report.outputs.apps }}
+        run: |
+          set -euo pipefail
+          for app in $(jq -r '.[]' <<< "$APPS"); do
+            image="koba-pay-${app#koba-}"
+            echo "::group::Docker image $image:$GITHUB_SHA"
+            docker build --progress=plain \
+              -f "apps/$app/Dockerfile" \
+              -t "$image:$GITHUB_SHA" \
+              -t "$image:latest" \
+              .
+            echo "::endgroup::"
+            id="$(docker image inspect --format '{{.Id}}' "$image:$GITHUB_SHA")"
+            size="$(docker image inspect --format '{{.Size}}' "$image:$GITHUB_SHA" | numfmt --to=iec)"
+            echo "::notice title=Docker image created::$image:$GITHUB_SHA ($size)"
+            {
+              echo "### 🐳 \`$app\`"
+              echo "- Image: \`$image:$GITHUB_SHA\` and \`$image:latest\`"
+              echo "- ID: \`$id\`"
+              echo "- Size: $size"
+              echo "- Pushed to a registry: no"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          done

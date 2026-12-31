@@ -179,7 +179,7 @@ export class Operation {
             description: this.buildDescription(operatorCode),
           }),
         );
-        // The transaction bus refreshes the wallet balance and history after processing.
+        // Balances and histories refresh themselves through the transaction bus.
         this.reportFailure(this.tracker.track(transaction), operationType);
         const formattedAmount = new Intl.NumberFormat('fr-FR').format(Number(amount));
         this.toast.info(
