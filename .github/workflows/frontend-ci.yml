@@ -31,6 +31,7 @@ jobs:
       base: ${{ steps.shas.outputs.base }}
       head: ${{ steps.shas.outputs.head }}
       apps: ${{ steps.report.outputs.apps || '[]' }}
+      plan: ${{ steps.report.outputs.plan || '[]' }}
       buildable_libs: ${{ steps.report.outputs.buildable_libs || '[]' }}
     steps:
       - uses: actions/checkout@v4
@@ -51,7 +52,9 @@ jobs:
             echo "No frontend change: nothing to check or build." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "frontend=true" >> "$GITHUB_OUTPUT"
+            echo "::group::Changed files"
             printf '%s\n' "$files"
+            echo "::endgroup::"
           fi
 
       - uses: actions/setup-node@v4
@@ -67,7 +70,7 @@ jobs:
           npm ci
           npm run setup
 
-      - name: Report affected applications and shared libraries
+      - name: Report modified micro-frontends and shared libraries
         if: steps.changes.outputs.frontend == 'true'
         id: report
         run: |
@@ -75,36 +78,66 @@ jobs:
           affected() { npx nx show projects --affected --json "$@" | jq -c 'sort'; }
 
           # --type excludes e2e projects, which have no Dockerfile.
-          apps="$(affected --type app --with-target build)"
+          all_apps="$(npx nx show projects --json --type app --with-target build | jq -c 'sort')"
+          candidates="$(affected --type app --with-target build)"
           libs="$(affected --type lib)"
           buildable_libs="$(affected --type lib --with-target build)"
           graph="$RUNNER_TEMP/graph.json"
           npx nx graph --file="$graph" > /dev/null
+          changed="$RUNNER_TEMP/changed.txt"
+          git diff --name-only --no-renames --relative "$NX_BASE" "$NX_HEAD" -- . > "$changed"
+
+          # An app is built only if its own files or one of its libraries changed.
+          # App-to-app edges (shell -> remote) are ignored: remotes are loaded at runtime.
+          plan="$(jq -c --rawfile files "$changed" --argjson apps "$candidates" '
+            .graph.nodes as $nodes
+            | .graph.dependencies as $deps
+            | ($files | split("\n") | map(select(length > 0))) as $changed
+            | def owner($file):
+                [$nodes | to_entries[] | .value.data.root as $root
+                 | select($file | startswith($root + "/"))
+                 | {name: .key, size: ($root | length)}]
+                | max_by(.size) | .name;
+              def closure:
+                . as $seen
+                | ($seen + [.[] | $deps[.][]?.target | select($nodes[.] != null and $nodes[.].type != "app")] | unique)
+                | if length == ($seen | length) then . else closure end;
+              ([$changed[] | owner(.) | values] | unique) as $touched
+            # Root files that can change every bundle: trust Nx for these.
+            | [$changed[] | select(test("^(package(-lock)?\\.json|nx\\.json|tsconfig[^/]*\\.json|scripts/)"))] as $global
+            | [$apps[] as $app
+                | ([$app] | closure) as $inside
+                | [$touched[] | select(. as $name | $inside | index($name))] as $why
+                | select(($why + $global | length) > 0)
+                | {app: $app,
+                   changed: (if ($why | length) > 0 then $why else $global end),
+                   libs: ($inside - [$app])}]
+          ' "$graph")"
+          apps="$(jq -c 'map(.app)' <<< "$plan")"
 
           report="$RUNNER_TEMP/report.md"
           {
             echo "## Frontend CI"
             echo "Comparison: \`$NX_BASE...$NX_HEAD\`"
             echo ""
-            echo "### Applications to build"
-            jq -r 'if length == 0 then "- none" else .[] | "- `\(.)`" end' <<< "$apps"
+            echo "### Micro-frontends"
+            for app in $(jq -r '.[]' <<< "$all_apps"); do
+              reason="$(jq -r --arg app "$app" '.[] | select(.app == $app) | .changed | join(", ")' <<< "$plan")"
+              if [[ -n "$reason" ]]; then
+                echo "- ✅ BUILD \`$app\` (changed: $reason)"
+              else
+                echo "- ⏭️ SKIP \`$app\` (not modified)"
+              fi
+            done
             echo ""
             echo "### Affected shared libraries"
             if [[ "$libs" == "[]" ]]; then echo "- none"; fi
             for lib in $(jq -r '.[]' <<< "$libs"); do
-              # Which affected apps import this library, directly or through another library?
-              users="$(jq -r --arg lib "$lib" --argjson apps "$apps" '
-                .graph.dependencies as $deps
-                | def closure:
-                    . as $seen
-                    | ([.[] | $deps[.][]?.target] + $seen | unique)
-                    | if length == ($seen | length) then . else closure end;
-                  [$apps[] | select([.] | closure | index($lib))] | join(", ")
-              ' "$graph")"
-              if [[ -n "$users" ]]; then
-                echo "- \`$lib\`: compiled with $users"
-              elif jq -e --arg lib "$lib" 'index($lib)' <<< "$buildable_libs" > /dev/null; then
-                echo "- \`$lib\`: built on its own"
+              users="$(jq -r --arg lib "$lib" '[.[] | select(.libs | index($lib)) | .app] | join(", ")' <<< "$plan")"
+              if jq -e --arg lib "$lib" 'index($lib)' <<< "$buildable_libs" > /dev/null; then
+                echo "- \`$lib\`: built on its own${users:+, used by $users}"
+              elif [[ -n "$users" ]]; then
+                echo "- \`$lib\`: no build target, compiled inside $users"
               else
                 echo "- \`$lib\`: NOT compiled by any build"
                 echo "::warning::$lib is affected but no build compiles it" >&2
@@ -114,6 +147,7 @@ jobs:
           tee -a "$GITHUB_STEP_SUMMARY" < "$report"
 
           echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          echo "plan=$plan" >> "$GITHUB_OUTPUT"
           echo "buildable_libs=$buildable_libs" >> "$GITHUB_OUTPUT"
 
   quality:
@@ -147,11 +181,19 @@ jobs:
       - name: Lint, test and typecheck affected projects
         run: npx nx affected -t lint test typecheck --outputStyle=static
 
-      - name: Build shared libraries that have a build target
-        if: needs.detect.outputs.buildable_libs != '[]'
+      - name: Build shared libraries
         env:
           LIBS: ${{ needs.detect.outputs.buildable_libs }}
-        run: npx nx run-many -t build -p "$(jq -r 'join(",")' <<< "$LIBS")" --skip-nx-cache --outputStyle=static
+        run: |
+          set -euo pipefail
+          list="$(jq -r 'join(",")' <<< "$LIBS")"
+          if [[ -z "$list" ]]; then
+            echo "No shared library to build on its own (see the report of job 1)." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Building shared libraries: $list"
+          npx nx run-many -t build -p "$list" --skip-nx-cache --outputStyle=static
+          echo "### Shared libraries built: \`$list\`" | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
     name: 3. Build ${{ matrix.app }}
@@ -171,6 +213,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Why this micro-frontend is built
+        env:
+          PLAN: ${{ needs.detect.outputs.plan }}
+        run: |
+          jq -r --arg app "$APP" '.[] | select(.app == $app)
+            | "Micro-frontend : \(.app)",
+              "Changed        : \(.changed | join(", "))",
+              "Libraries      : \(if (.libs | length) > 0 then .libs | join(", ") else "none" end)"' <<< "$PLAN"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -183,19 +234,34 @@ jobs:
           npm run setup
 
       - name: Production Angular build
-        run: npx nx run "$APP:build" --configuration=production --skip-nx-cache --outputStyle=static --verbose
+        run: |
+          echo "Building $APP..."
+          npx nx run "$APP:build" --configuration=production --skip-nx-cache --outputStyle=static --verbose
+          echo "$APP built successfully."
 
       - name: Build and verify the Docker image
         run: |
           set -euo pipefail
           image="koba-pay-${APP#koba-}"
+          echo "Creating Docker image $image:$GITHUB_SHA"
           docker build --progress=plain \
             -f "apps/$APP/Dockerfile" \
             -t "$image:$GITHUB_SHA" \
             -t "$image:latest" \
             .
-          info="$(docker image inspect --format 'ID {{.Id}}, {{.Size}} bytes' "$image:$GITHUB_SHA")"
-          echo "- \`$APP\` → \`$image:$GITHUB_SHA\` ($info), not pushed" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::group::Docker images created"
+          docker image ls "$image"
+          echo "::endgroup::"
+          id="$(docker image inspect --format '{{.Id}}' "$image:$GITHUB_SHA")"
+          size="$(docker image inspect --format '{{.Size}}' "$image:$GITHUB_SHA" | numfmt --to=iec)"
+          echo "::notice title=Docker image created::$image:$GITHUB_SHA ($size)"
+          {
+            echo "### 🐳 \`$APP\`"
+            echo "- Image: \`$image:$GITHUB_SHA\` and \`$image:latest\`"
+            echo "- ID: \`$id\`"
+            echo "- Size: $size"
+            echo "- Pushed to a registry: no"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Single check to require in branch protection: it always reports a result.
   ci-ok:
