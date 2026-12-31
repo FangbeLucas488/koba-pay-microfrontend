@@ -1,0 +1,20 @@
+{
+  "extends": "../../apps/koba-shell/tsconfig.json",
+  "compilerOptions": {
+    "declaration": true,
+    "declarationMap": true,
+    "outDir": "./dist",
+    "paths": {
+      "@angular/common/http": [
+        "../../apps/koba-shell/node_modules/@angular/common/types/http.d.ts"
+      ],
+      "@angular/core/rxjs-interop": [
+        "../../apps/koba-shell/node_modules/@angular/core/types/rxjs-interop.d.ts"
+      ],
+      "*": ["../../apps/koba-shell/node_modules/*"]
+    },
+    "rootDir": "./src",
+    "types": []
+  },
+  "files": ["src/index.ts"]
+}

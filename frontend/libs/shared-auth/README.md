@@ -1,6 +1,7 @@
 # shared-auth
 
-Librairie partagée gérée par Nx, livrée en sources. Elle n'a ni dépendances, ni lockfile, ni `node_modules`,
-ni fichiers de build : chaque application la compile avec ses propres dépendances.
+Librairie partagée gérée par Nx et livrée aux applications en sources. Son build Nx compile l'API Angular
+et génère les fichiers JavaScript et les déclarations TypeScript dans `dist/`.
 
-Depuis la racine : `npx nx test @koba/shared-auth` et `npx nx lint @koba/shared-auth` (outillage de `apps/koba-shell`).
+Depuis la racine : `npx nx build @koba/shared-auth`, `npx nx test @koba/shared-auth` et
+`npx nx lint @koba/shared-auth` (outillage de `apps/koba-shell`).
