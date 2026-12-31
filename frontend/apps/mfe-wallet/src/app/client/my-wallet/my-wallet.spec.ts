@@ -12,10 +12,6 @@ import { API_ENDPOINTS, SessionStore } from '@koba/shared-auth';
 import { ClientWalletStore } from '../../services/client-wallet.store';
 import { MyWallet } from './my-wallet';
 
-// ---------------------------------------------------------------------------
-// Test data
-// ---------------------------------------------------------------------------
-
 /** "Today" for every test: 19 October 2026 (month index 9 = October). */
 const TODAY = new Date(2026, 9, 19, 12, 0, 0);
 
